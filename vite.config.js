@@ -5,7 +5,7 @@ export default defineConfig({
     test: {
         include: ["tests/unit/**/*.test.js"],
         coverage: {
-            include: ["src/model.js", "src/storage.js"],
+            include: ["src/model.js", "src/storage.js", "src/sprints.js", "src/filters.js"],
             reporter: ["text", "html"]
         }
     }

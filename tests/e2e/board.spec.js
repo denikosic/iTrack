@@ -1,33 +1,12 @@
 import { expect, test } from "@playwright/test";
-
-/** @typedef {import("@playwright/test").Page} Page */
-
-/**
- * @param {Page} page
- * @param {string} status
- */
-function column(page, status) {
-    return page.locator(`[data-drop="${status}"]`);
-}
-
-/**
- * @param {Page} page
- * @param {string} title
- * @param {string[]} [subtasks]
- */
-async function createTask(page, title, subtasks = []) {
-    await page.getByRole("button", { name: "New task" }).click();
-    const dialog = page.getByRole("dialog", { name: "New task" });
-    await dialog.getByLabel("Task name").fill(title);
-    for (const subtask of subtasks) {
-        await dialog.getByPlaceholder("Subtask name").fill(subtask);
-        await dialog.getByRole("button", { name: "Add", exact: true }).click();
-    }
-    await dialog.getByRole("button", { name: "Create" }).click();
-    await expect(dialog).toBeHidden();
-}
+import { column, createTask, daysFromToday, seedData } from "./helpers.js";
 
 test.beforeEach(async ({ page }) => {
+    await seedData(page, {
+        version: 2,
+        tasks: [],
+        sprints: [{ id: "sprint-1", name: "Sprint 1", startDate: daysFromToday(-1), endDate: daysFromToday(12) }]
+    });
     await page.goto("/");
 });
 
@@ -44,7 +23,7 @@ test("creates a task with subtasks and tracks progress", async ({ page }) => {
     await expect(card).toContainText("Launch website");
     await expect(card).toContainText("0/2 subtasks");
 
-    await card.click();
+    await card.dblclick();
     const dialog = page.getByRole("dialog", { name: "Task details" });
     await dialog.getByLabel("Design", { exact: true }).check();
     await expect(dialog.locator("#detailsPercent")).toHaveText("50% complete");
@@ -60,7 +39,7 @@ test("creates a task with subtasks and tracks progress", async ({ page }) => {
 
 test("moves a task by changing its status and keeps it after reload", async ({ page }) => {
     await createTask(page, "Write report");
-    await column(page, "open").locator(".card").click();
+    await column(page, "open").locator(".card").dblclick();
     await page.getByRole("dialog", { name: "Task details" }).getByLabel("Status").selectOption("progress");
     await page.keyboard.press("Escape");
 
@@ -71,7 +50,7 @@ test("moves a task by changing its status and keeps it after reload", async ({ p
 
 test("renames and deletes a task", async ({ page }) => {
     await createTask(page, "Old name");
-    await column(page, "open").locator(".card").click();
+    await column(page, "open").locator(".card").dblclick();
     const title = page
         .getByRole("dialog", { name: "Task details" })
         .getByRole("textbox", { name: "Task name", exact: true });
@@ -83,6 +62,22 @@ test("renames and deletes a task", async ({ page }) => {
     await page.getByRole("button", { name: "Delete task" }).click();
     await expect(column(page, "open").locator(".card")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "New task" })).toBeFocused();
+});
+
+test("opens task details only on double click", async ({ page }) => {
+    await createTask(page, "Double click task");
+    const card = column(page, "open").locator(".card");
+    await card.click();
+    await expect(page.getByRole("dialog", { name: "Task details" })).toBeHidden();
+    await card.dblclick();
+    await expect(page.getByRole("dialog", { name: "Task details" })).toBeVisible();
+});
+
+test("opens task details from the card menu", async ({ page }) => {
+    await createTask(page, "Menu open task");
+    await page.getByRole("button", { name: "Actions for Menu open task" }).click();
+    await page.getByRole("menuitem", { name: "Open details" }).click();
+    await expect(page.getByRole("dialog", { name: "Task details" })).toBeVisible();
 });
 
 test("opens task details with the keyboard", async ({ page }) => {
@@ -102,4 +97,90 @@ test("drags a task between columns", async ({ page, isMobile }) => {
 
     await column(page, "done").locator(".card").dragTo(column(page, "open"));
     await expect(column(page, "open").locator(".card")).toContainText("0/1 subtasks");
+});
+
+test("searches tasks", async ({ page }) => {
+    await createTask(page, "Write report");
+    await createTask(page, "Book flights");
+
+    await page.getByLabel("Search tasks").fill("report");
+    await expect(page.locator(".card")).toHaveText([/Write report/]);
+    await page.getByLabel("Search tasks").fill("");
+    await expect(page.locator(".card")).toHaveCount(2);
+});
+
+test("keeps the description out of the card", async ({ page }) => {
+    await page.getByRole("button", { name: "New task" }).click();
+    const dialog = page.getByRole("dialog", { name: "New task" });
+    await dialog.getByLabel("Task name").fill("Plan trip");
+    await dialog.getByLabel("Description (optional)").fill("Hidden details");
+    await dialog.getByRole("button", { name: "Create" }).click();
+
+    const card = page.locator(".card");
+    await expect(card).not.toContainText("Hidden details");
+    await card.dblclick();
+    await expect(page.getByRole("dialog", { name: "Task details" }).getByLabel("Description")).toHaveValue(
+        "Hidden details"
+    );
+});
+
+test("uses the card menu to duplicate, move and delete", async ({ page }) => {
+    await createTask(page, "Menu task", ["One"]);
+
+    await page.getByRole("button", { name: "Actions for Menu task" }).click();
+    await page.getByRole("menuitem", { name: "Duplicate" }).click();
+    await expect(column(page, "open").locator(".card-title")).toHaveText(["Menu task", "Menu task (copy)"]);
+
+    await page.getByRole("button", { name: "Actions for Menu task (copy)" }).click();
+    await page.getByRole("menuitem", { name: "Move to Done" }).click();
+    await expect(column(page, "done").locator(".card")).toContainText("1/1 subtasks");
+
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: "Actions for Menu task (copy)" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(page.locator(".card")).toHaveCount(1);
+});
+
+test("renames a subtask with the pencil button", async ({ page }) => {
+    await createTask(page, "Rename subtasks", ["Old step"]);
+    await page.locator(".card").dblclick();
+    const dialog = page.getByRole("dialog", { name: "Task details" });
+    await dialog.getByRole("button", { name: "Rename subtask Old step" }).click();
+    const input = dialog.getByRole("textbox", { name: "Subtask name", exact: true });
+    await input.fill("New step");
+    await input.press("Enter");
+    await expect(dialog.getByLabel("New step", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Rename subtask New step" })).toBeFocused();
+});
+
+test("shows when a task was created and completed", async ({ page }) => {
+    await createTask(page, "Timestamps");
+    await page.locator(".card").dblclick();
+    const dialog = page.getByRole("dialog", { name: "Task details" });
+    await expect(dialog.locator("#detailsCompleted")).toHaveText("Not yet");
+    await dialog.getByLabel("Mark task as done").check();
+    await expect(dialog.locator("#detailsCompleted")).not.toHaveText("Not yet");
+    await expect(dialog.locator("#detailsCreated")).toContainText(String(new Date().getFullYear()));
+});
+
+test("reorders cards and subtasks by dragging", async ({ page, isMobile }) => {
+    test.skip(isMobile, "HTML5 drag and drop is desktop only");
+    await createTask(page, "First");
+    await createTask(page, "Second", ["A", "B"]);
+    const titles = column(page, "open").locator(".card-title");
+    await expect(titles).toHaveText(["First", "Second"]);
+
+    await page.locator(".card", { hasText: "Second" }).dragTo(page.locator(".card", { hasText: "First" }), {
+        targetPosition: { x: 20, y: 5 }
+    });
+    await expect(titles).toHaveText(["Second", "First"]);
+    await page.reload();
+    await expect(titles).toHaveText(["Second", "First"]);
+
+    await page.locator(".card", { hasText: "Second" }).dblclick();
+    const list = page.getByRole("dialog", { name: "Task details" }).getByRole("list", { name: "Subtasks" });
+    await list.locator("li", { hasText: "B" }).dragTo(list.locator("li", { hasText: "A" }), {
+        targetPosition: { x: 20, y: 3 }
+    });
+    await expect(list.locator("li")).toHaveText([/B/, /A/]);
 });
