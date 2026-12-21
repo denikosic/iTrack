@@ -39,3 +39,18 @@ export function queryAll(selector, type, root = document) {
         /** @returns {element is T} */ element => element instanceof type
     );
 }
+
+/**
+ * @param {ParentNode} container
+ * @param {string} selector
+ * @param {number} y
+ * @returns {HTMLElement | null}
+ */
+export function itemAfter(container, selector, y) {
+    return (
+        queryAll(selector, HTMLElement, container).find(element => {
+            const rect = element.getBoundingClientRect();
+            return y < rect.top + rect.height / 2;
+        }) ?? null
+    );
+}

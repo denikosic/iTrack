@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <meta
             name="description"
-            content="iTrack is a Kanban task tracker with subtasks, progress tracking and drag and drop."
+            content="iTrack is a Kanban task tracker with sprints, subtasks, progress tracking and drag and drop."
         />
         <meta name="theme-color" content="#1e1f22" />
         <title>iTrack</title>
@@ -14,7 +14,41 @@
     <body>
         <header class="topbar">
             <h1 class="brand">iTrack</h1>
-            <button id="newTaskBtn" type="button" class="btn primary">New task</button>
+            <div class="toolbar">
+                <div class="toolbar-group">
+                    <button id="firstSprintBtn" type="button" class="btn hidden">New sprint</button>
+                    <div id="sprintSwitcher" class="sprint-switcher hidden">
+                        <button
+                            id="sprintPickerBtn"
+                            type="button"
+                            class="segment"
+                            aria-haspopup="menu"
+                            aria-expanded="false"
+                        >
+                            <span id="sprintPickerLabel"></span>
+                            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
+                        </button>
+                        <button id="sprintDatesBtn" type="button" class="segment dates">
+                            <span id="sprintDatesLabel"></span>
+                            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
+                        </button>
+                    </div>
+                    <button id="addSprintBtn" type="button" class="btn icon-square hidden" aria-label="New sprint">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    </button>
+                </div>
+                <div class="toolbar-group grow">
+                    <input
+                        id="searchInput"
+                        class="compact search"
+                        type="search"
+                        placeholder="Search tasks"
+                        autocomplete="off"
+                        aria-label="Search tasks"
+                    />
+                    <button id="newTaskBtn" type="button" class="btn primary">New task</button>
+                </div>
+            </div>
         </header>
 
         <main class="board">
@@ -43,7 +77,11 @@
 
         <footer class="overall">
             <div class="overall-label">
-                <span>Overall progress</span>
+                <span class="overall-title">
+                    <span id="overallTitle">Overall progress</span>
+                    <span id="sprintRange" class="sprint-range"></span>
+                    <span id="sprintTiming" class="sprint-timing"></span>
+                </span>
                 <span id="overallPercent">0%</span>
             </div>
             <div
@@ -59,6 +97,8 @@
             </div>
         </footer>
 
+        <div id="cardMenu" class="menu hidden" role="menu"></div>
+
         <div id="newTaskModal" class="modal hidden">
             <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="newTaskHeading">
                 <div class="modal-header">
@@ -67,6 +107,10 @@
                 </div>
                 <label class="field-label" for="taskTitleInput">Task name</label>
                 <input id="taskTitleInput" type="text" placeholder="Main task name" autocomplete="off" />
+                <label class="field-label" for="taskSprintInput">Sprint</label>
+                <select id="taskSprintInput"></select>
+                <label class="field-label" for="taskDescriptionInput">Description (optional)</label>
+                <textarea id="taskDescriptionInput" rows="3" placeholder="Add more details"></textarea>
                 <label class="field-label" for="subtaskInput">Subtasks (optional)</label>
                 <div class="inline">
                     <input id="subtaskInput" type="text" placeholder="Subtask name" autocomplete="off" />
@@ -87,7 +131,7 @@
                     <button type="button" class="icon-btn" data-close aria-label="Close">&times;</button>
                 </div>
                 <div class="details-meta">
-                    <label class="status-field">
+                    <label class="meta-field">
                         <span class="field-label">Status</span>
                         <select id="detailsStatus">
                             <option value="open">Open</option>
@@ -95,7 +139,11 @@
                             <option value="done">Done</option>
                         </select>
                     </label>
-                    <span id="detailsPercent"></span>
+                    <label class="meta-field">
+                        <span class="field-label">Sprint</span>
+                        <select id="detailsSprint"></select>
+                    </label>
+                    <span id="detailsPercent" class="details-percent"></span>
                 </div>
                 <div
                     id="detailsBar"
@@ -108,10 +156,13 @@
                 >
                     <div class="progress-fill"></div>
                 </div>
+                <label class="field-label" for="detailsDescription">Description</label>
+                <textarea id="detailsDescription" rows="4" placeholder="Add more details"></textarea>
                 <label id="mainDoneRow" class="check-row">
                     <input id="mainDoneCheck" type="checkbox" />
                     <span>Mark task as done</span>
                 </label>
+                <span class="field-label">Subtasks</span>
                 <ul id="detailsSubtasks" class="subtask-list" aria-label="Subtasks"></ul>
                 <div class="inline">
                     <input
@@ -123,10 +174,92 @@
                     />
                     <button id="detailsAddSubtaskBtn" type="button" class="btn">Add</button>
                 </div>
+                <dl class="timestamps">
+                    <div>
+                        <dt>Created</dt>
+                        <dd id="detailsCreated"></dd>
+                    </div>
+                    <div>
+                        <dt>Completed</dt>
+                        <dd id="detailsCompleted"></dd>
+                    </div>
+                </dl>
                 <div class="modal-actions">
                     <button id="deleteTaskBtn" type="button" class="btn danger">Delete task</button>
                     <button type="button" class="btn primary" data-close>Close</button>
                 </div>
+            </div>
+        </div>
+
+        <div id="sprintsModal" class="modal hidden">
+            <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="sprintsHeading">
+                <div class="modal-header">
+                    <h2 id="sprintsHeading">Sprints</h2>
+                    <button type="button" class="icon-btn" data-close aria-label="Close">&times;</button>
+                </div>
+                <ul id="sprintList" class="sprint-list" aria-label="Sprints"></ul>
+                <form id="sprintForm" class="sprint-form" novalidate>
+                    <h3 id="sprintFormHeading">New sprint</h3>
+                    <label class="field-label" for="sprintNameInput">Name</label>
+                    <input id="sprintNameInput" type="text" placeholder="Sprint 1" autocomplete="off" />
+                    <div class="date-row">
+                        <div class="date-field">
+                            <label class="field-label" for="sprintStartInput">Start date</label>
+                            <span class="date-input">
+                                <input
+                                    id="sprintStartInput"
+                                    type="text"
+                                    inputmode="numeric"
+                                    placeholder="dd.mm.yyyy"
+                                    autocomplete="off"
+                                />
+                                <button
+                                    type="button"
+                                    class="calendar-btn"
+                                    data-date-picker="sprintStartInput"
+                                    aria-label="Choose start date"
+                                >
+                                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path
+                                            d="M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10h16M8 4v4M16 4v4"
+                                        />
+                                    </svg>
+                                </button>
+                                <input type="date" class="native-date" tabindex="-1" aria-hidden="true" />
+                            </span>
+                        </div>
+                        <div class="date-field">
+                            <label class="field-label" for="sprintEndInput">End date</label>
+                            <span class="date-input">
+                                <input
+                                    id="sprintEndInput"
+                                    type="text"
+                                    inputmode="numeric"
+                                    placeholder="dd.mm.yyyy"
+                                    autocomplete="off"
+                                />
+                                <button
+                                    type="button"
+                                    class="calendar-btn"
+                                    data-date-picker="sprintEndInput"
+                                    aria-label="Choose end date"
+                                >
+                                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path
+                                            d="M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10h16M8 4v4M16 4v4"
+                                        />
+                                    </svg>
+                                </button>
+                                <input type="date" class="native-date" tabindex="-1" aria-hidden="true" />
+                            </span>
+                        </div>
+                    </div>
+                    <p id="sprintError" class="form-error" role="alert"></p>
+                    <div class="modal-actions end">
+                        <button id="cancelSprintEditBtn" type="button" class="btn hidden">Cancel edit</button>
+                        <button id="saveSprintBtn" type="submit" class="btn primary">Add sprint</button>
+                    </div>
+                </form>
             </div>
         </div>
 

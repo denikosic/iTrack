@@ -11,9 +11,21 @@
  * @typedef {object} Task
  * @property {string} id
  * @property {string} title
+ * @property {string} description
  * @property {Status} status
  * @property {boolean} done
+ * @property {string | null} sprintId
+ * @property {number} createdAt
+ * @property {number | null} completedAt
  * @property {Subtask[]} subtasks
+ */
+
+/**
+ * @typedef {object} NewTaskFields
+ * @property {string} title
+ * @property {string[]} [subtasks]
+ * @property {string} [description]
+ * @property {string | null} [sprintId]
  */
 
 /** @typedef {() => string} IdGenerator */
@@ -38,18 +50,39 @@ export function generateId() {
 }
 
 /**
- * @param {string} title
- * @param {string[]} [subtaskTitles]
+ * @param {NewTaskFields} fields
  * @param {IdGenerator} [idFn]
+ * @param {number} [now]
  * @returns {Task}
  */
-export function createTask(title, subtaskTitles = [], idFn = generateId) {
+export function createTask(fields, idFn = generateId, now = Date.now()) {
     return {
         id: idFn(),
-        title,
+        title: fields.title,
+        description: fields.description ?? "",
         status: "open",
         done: false,
-        subtasks: subtaskTitles.map(name => ({ id: idFn(), title: name, done: false }))
+        sprintId: fields.sprintId ?? null,
+        createdAt: now,
+        completedAt: null,
+        subtasks: (fields.subtasks ?? []).map(name => ({ id: idFn(), title: name, done: false }))
+    };
+}
+
+/**
+ * @param {Task} task
+ * @param {IdGenerator} [idFn]
+ * @param {number} [now]
+ * @returns {Task}
+ */
+export function duplicateTask(task, idFn = generateId, now = Date.now()) {
+    return {
+        ...task,
+        id: idFn(),
+        title: `${task.title} (copy)`,
+        createdAt: now,
+        completedAt: task.status === "done" ? now : null,
+        subtasks: task.subtasks.map(subtask => ({ ...subtask, id: idFn() }))
     };
 }
 
@@ -74,19 +107,34 @@ export function getProgress(task) {
 
 /**
  * @param {Task} task
+ * @param {Status} status
+ * @param {number} now
+ */
+function setStatus(task, status, now) {
+    if (status === "done" && task.status !== "done") {
+        task.completedAt = now;
+    } else if (status !== "done") {
+        task.completedAt = null;
+    }
+    task.status = status;
+}
+
+/**
+ * @param {Task} task
+ * @param {number} [now]
  * @returns {Task}
  */
-export function syncStatus(task) {
+export function syncStatus(task, now = Date.now()) {
     if (task.subtasks.length > 0) {
         task.done = countCompleted(task) === task.subtasks.length;
     }
     const progress = getProgress(task);
     if (progress === 100) {
-        task.status = "done";
+        setStatus(task, "done", now);
     } else if (task.status === "done") {
-        task.status = progress > 0 ? "progress" : "open";
+        setStatus(task, progress > 0 ? "progress" : "open", now);
     } else if (progress > 0 && task.status === "open") {
-        task.status = "progress";
+        setStatus(task, "progress", now);
     }
     return task;
 }
@@ -94,14 +142,15 @@ export function syncStatus(task) {
 /**
  * @param {Task} task
  * @param {string} status
+ * @param {number} [now]
  * @returns {Task}
  */
-export function moveTask(task, status) {
+export function moveTask(task, status, now = Date.now()) {
     if (!isStatus(status) || task.status === status) {
         return task;
     }
     const leavingDone = task.status === "done";
-    task.status = status;
+    setStatus(task, status, now);
     if (status === "done") {
         task.done = true;
         task.subtasks.forEach(subtask => {
@@ -119,11 +168,12 @@ export function moveTask(task, status) {
 /**
  * @param {Task} task
  * @param {boolean} done
+ * @param {number} [now]
  * @returns {Task}
  */
-export function setTaskDone(task, done) {
+export function setTaskDone(task, done, now = Date.now()) {
     task.done = done;
-    return syncStatus(task);
+    return syncStatus(task, now);
 }
 
 /**
@@ -136,6 +186,26 @@ export function renameTask(task, title) {
     if (trimmed) {
         task.title = trimmed;
     }
+    return task;
+}
+
+/**
+ * @param {Task} task
+ * @param {string} description
+ * @returns {Task}
+ */
+export function setDescription(task, description) {
+    task.description = description;
+    return task;
+}
+
+/**
+ * @param {Task} task
+ * @param {string | null} sprintId
+ * @returns {Task}
+ */
+export function assignSprint(task, sprintId) {
+    task.sprintId = sprintId;
     return task;
 }
 
@@ -157,6 +227,21 @@ export function addSubtask(task, title, idFn = generateId) {
 /**
  * @param {Task} task
  * @param {string} subtaskId
+ * @param {string} title
+ * @returns {Task}
+ */
+export function renameSubtask(task, subtaskId, title) {
+    const subtask = task.subtasks.find(item => item.id === subtaskId);
+    const trimmed = title.trim();
+    if (subtask && trimmed) {
+        subtask.title = trimmed;
+    }
+    return task;
+}
+
+/**
+ * @param {Task} task
+ * @param {string} subtaskId
  * @param {boolean} done
  * @returns {Task}
  */
@@ -171,6 +256,17 @@ export function toggleSubtask(task, subtaskId, done) {
 /**
  * @param {Task} task
  * @param {string} subtaskId
+ * @param {string | null} beforeId
+ * @returns {Task}
+ */
+export function moveSubtask(task, subtaskId, beforeId) {
+    task.subtasks = moveItem(task.subtasks, subtaskId, beforeId);
+    return task;
+}
+
+/**
+ * @param {Task} task
+ * @param {string} subtaskId
  * @returns {Task}
  */
 export function removeSubtask(task, subtaskId) {
@@ -179,6 +275,26 @@ export function removeSubtask(task, subtaskId) {
         task.done = task.status === "done";
     }
     return syncStatus(task);
+}
+
+/**
+ * @template {{ id: string }} T
+ * @param {T[]} items
+ * @param {string} id
+ * @param {string | null} beforeId
+ * @returns {T[]}
+ */
+export function moveItem(items, id, beforeId) {
+    const item = items.find(entry => entry.id === id);
+    if (!item || id === beforeId) {
+        return items;
+    }
+    const rest = items.filter(entry => entry.id !== id);
+    const index = beforeId === null ? -1 : rest.findIndex(entry => entry.id === beforeId);
+    if (index === -1) {
+        return [...rest, item];
+    }
+    return [...rest.slice(0, index), item, ...rest.slice(index)];
 }
 
 /**

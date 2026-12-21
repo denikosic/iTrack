@@ -1,29 +1,79 @@
 import { byId, query } from "./dom.js";
 import { STATUSES, STATUS_LABELS, countCompleted, getProgress, groupByStatus, overallProgress } from "./model.js";
+import { formatShortRange, formatSprintRange, sortSprints, sprintTiming } from "./sprints.js";
 
 /** @typedef {import("./model.js").Task} Task */
+/** @typedef {import("./model.js").Subtask} Subtask */
+/** @typedef {import("./sprints.js").Sprint} Sprint */
 
 /**
  * @typedef {object} BoardHandlers
  * @property {(taskId: string) => void} onOpen
+ * @property {(taskId: string, button: HTMLButtonElement) => void} onMenu
+ * @property {(taskId: string, card: HTMLElement) => void} onDragStart
+ * @property {(card: HTMLElement) => void} onDragEnd
  */
 
 /**
  * @typedef {object} DetailsHandlers
  * @property {(subtaskId: string, done: boolean) => void} onToggleSubtask
  * @property {(subtaskId: string) => void} onRemoveSubtask
+ * @property {(subtaskId: string) => void} onEditSubtask
+ * @property {(subtaskId: string, title: string) => void} onRenameSubtask
+ * @property {() => void} onCancelSubtaskEdit
+ * @property {(subtaskId: string, item: HTMLElement) => void} onSubtaskDragStart
+ * @property {(item: HTMLElement) => void} onSubtaskDragEnd
  */
 
 /**
  * @typedef {object} DetailsElements
  * @property {HTMLInputElement} title
  * @property {HTMLSelectElement} status
+ * @property {HTMLSelectElement} sprint
+ * @property {HTMLTextAreaElement} description
  * @property {HTMLElement} percent
  * @property {HTMLElement} bar
  * @property {HTMLElement} mainDoneRow
  * @property {HTMLInputElement} mainDoneCheck
  * @property {HTMLUListElement} subtasks
+ * @property {HTMLElement} created
+ * @property {HTMLElement} completed
  */
+
+/**
+ * @typedef {object} SprintListHandlers
+ * @property {(sprintId: string) => void} onEdit
+ * @property {(sprintId: string) => void} onDelete
+ */
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const PENCIL_PATH = "M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4zM13.5 6.5l4 4";
+
+/**
+ * @param {string} pathData
+ * @returns {SVGSVGElement}
+ */
+function icon(pathData) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.classList.add("icon");
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", pathData);
+    svg.appendChild(path);
+    return svg;
+}
+
+/**
+ * @param {number} timestamp
+ * @returns {string}
+ */
+export function formatTimestamp(timestamp) {
+    const date = new Date(timestamp);
+    const pad = (/** @type {number} */ value) => String(value).padStart(2, "0");
+    const day = `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}.`;
+    return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 /**
  * @param {HTMLElement} bar
@@ -71,6 +121,21 @@ function createRemoveButton(label, onClick) {
 }
 
 /**
+ * @param {string} label
+ * @param {() => void} onClick
+ * @returns {HTMLButtonElement}
+ */
+function createEditButton(label, onClick) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "edit-btn";
+    button.setAttribute("aria-label", label);
+    button.appendChild(icon(PENCIL_PATH));
+    button.addEventListener("click", onClick);
+    return button;
+}
+
+/**
  * @param {Task} task
  * @param {BoardHandlers} handlers
  * @returns {HTMLElement}
@@ -85,6 +150,19 @@ function createCard(task, handlers) {
     card.setAttribute("aria-label", `${task.title}, ${STATUS_LABELS[task.status]}, ${progress}% complete`);
     card.dataset.id = task.id;
     card.dataset.status = task.status;
+
+    const menuButton = document.createElement("button");
+    menuButton.type = "button";
+    menuButton.className = "card-menu-btn";
+    menuButton.textContent = "…";
+    menuButton.setAttribute("aria-label", `Actions for ${task.title}`);
+    menuButton.setAttribute("aria-haspopup", "menu");
+    menuButton.setAttribute("aria-expanded", "false");
+    menuButton.addEventListener("click", event => {
+        event.stopPropagation();
+        handlers.onMenu(task.id, menuButton);
+    });
+    menuButton.addEventListener("keydown", event => event.stopPropagation());
 
     const title = document.createElement("div");
     title.className = "card-title";
@@ -103,17 +181,17 @@ function createCard(task, handlers) {
     percent.textContent = progress + "%";
     meta.append(statusLabel, info, percent);
 
-    card.append(title, createProgressBar(progress, `${task.title} progress`), meta);
+    card.append(menuButton, title, createProgressBar(progress, `${task.title} progress`), meta);
 
     card.addEventListener("dragstart", event => {
         if (event.dataTransfer) {
             event.dataTransfer.setData("text/plain", task.id);
             event.dataTransfer.effectAllowed = "move";
         }
-        card.classList.add("dragging");
+        handlers.onDragStart(task.id, card);
     });
-    card.addEventListener("dragend", () => card.classList.remove("dragging"));
-    card.addEventListener("click", () => handlers.onOpen(task.id));
+    card.addEventListener("dragend", () => handlers.onDragEnd(card));
+    card.addEventListener("dblclick", () => handlers.onOpen(task.id));
     card.addEventListener("keydown", event => {
         if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
@@ -143,10 +221,67 @@ export function renderBoard(tasks, handlers) {
         }
         columnTasks.forEach(task => body.appendChild(createCard(task, handlers)));
     });
+}
 
+/**
+ * @param {Task[]} tasks
+ * @param {Sprint | null} sprint
+ * @param {string} title
+ * @param {string} today
+ */
+export function renderProgress(tasks, sprint, title, today) {
     const percent = overallProgress(tasks);
+    byId("overallTitle", HTMLElement).textContent = title;
     byId("overallPercent", HTMLElement).textContent = percent + "%";
     setFill(byId("overallBar", HTMLElement), percent);
+
+    const range = byId("sprintRange", HTMLElement);
+    const timing = byId("sprintTiming", HTMLElement);
+    if (sprint) {
+        const status = sprintTiming(sprint, today);
+        range.textContent = formatSprintRange(sprint);
+        timing.textContent = status.text;
+        timing.dataset.state = status.state;
+    } else {
+        range.textContent = "";
+        timing.textContent = "";
+        delete timing.dataset.state;
+    }
+}
+
+/**
+ * @param {HTMLSelectElement} select
+ * @param {string} value
+ * @param {string} label
+ */
+function addOption(select, value, label) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    select.appendChild(option);
+}
+
+/**
+ * @param {Sprint} sprint
+ * @param {string} today
+ * @returns {string}
+ */
+export function sprintOptionLabel(sprint, today) {
+    return sprintTiming(sprint, today).state === "ended" ? `${sprint.name} (ended)` : sprint.name;
+}
+
+/**
+ * @param {HTMLSelectElement} select
+ * @param {Sprint[]} sprints
+ * @param {string | null} value
+ * @param {string} today
+ */
+export function renderSprintPicker(select, sprints, value, today) {
+    select.replaceChildren();
+    sortSprints(sprints).forEach(sprint => addOption(select, sprint.id, sprintOptionLabel(sprint, today)));
+    if (value) {
+        select.value = value;
+    }
 }
 
 /**
@@ -169,16 +304,94 @@ export function renderDraftSubtasks(list, drafts, onRemove) {
 }
 
 /**
+ * @param {Subtask} subtask
+ * @param {DetailsHandlers} handlers
+ * @returns {HTMLLIElement}
+ */
+function createSubtaskEditor(subtask, handlers) {
+    const item = document.createElement("li");
+    item.className = "editing";
+    item.dataset.id = subtask.id;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = subtask.title;
+    input.className = "subtask-edit";
+    input.setAttribute("aria-label", "Subtask name");
+    input.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            handlers.onRenameSubtask(subtask.id, input.value);
+        } else if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            handlers.onCancelSubtaskEdit();
+        }
+    });
+    input.addEventListener("blur", () => handlers.onRenameSubtask(subtask.id, input.value));
+    item.appendChild(input);
+    return item;
+}
+
+/**
+ * @param {Subtask} subtask
+ * @param {DetailsHandlers} handlers
+ * @returns {HTMLLIElement}
+ */
+function createSubtaskItem(subtask, handlers) {
+    const item = document.createElement("li");
+    item.classList.toggle("completed", subtask.done);
+    item.dataset.id = subtask.id;
+    item.draggable = true;
+
+    const handle = document.createElement("span");
+    handle.className = "drag-handle";
+    handle.textContent = "⋮⋮";
+    handle.setAttribute("aria-hidden", "true");
+
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = subtask.done;
+    checkbox.addEventListener("change", () => handlers.onToggleSubtask(subtask.id, checkbox.checked));
+    const text = document.createElement("span");
+    text.textContent = subtask.title;
+    label.append(checkbox, text);
+
+    item.append(
+        handle,
+        label,
+        createEditButton(`Rename subtask ${subtask.title}`, () => handlers.onEditSubtask(subtask.id)),
+        createRemoveButton(`Remove subtask ${subtask.title}`, () => handlers.onRemoveSubtask(subtask.id))
+    );
+    item.addEventListener("dragstart", event => {
+        if (event.dataTransfer) {
+            event.dataTransfer.setData("text/plain", subtask.id);
+            event.dataTransfer.effectAllowed = "move";
+        }
+        handlers.onSubtaskDragStart(subtask.id, item);
+    });
+    item.addEventListener("dragend", () => handlers.onSubtaskDragEnd(item));
+    return item;
+}
+
+/**
  * @param {Task} task
+ * @param {Sprint[]} sprints
+ * @param {string} today
+ * @param {string | null} editingSubtaskId
  * @param {DetailsElements} elements
  * @param {DetailsHandlers} handlers
  */
-export function renderDetails(task, elements, handlers) {
+export function renderDetails(task, sprints, today, editingSubtaskId, elements, handlers) {
     const progress = getProgress(task);
     if (document.activeElement !== elements.title) {
         elements.title.value = task.title;
     }
+    if (document.activeElement !== elements.description) {
+        elements.description.value = task.description;
+    }
     elements.status.value = task.status;
+    renderSprintPicker(elements.sprint, sprints, task.sprintId, today);
     elements.percent.textContent = progress + "% complete";
     setFill(elements.bar, progress);
 
@@ -187,22 +400,80 @@ export function renderDetails(task, elements, handlers) {
 
     elements.subtasks.replaceChildren();
     task.subtasks.forEach(subtask => {
-        const item = document.createElement("li");
-        item.classList.toggle("completed", subtask.done);
+        elements.subtasks.appendChild(
+            subtask.id === editingSubtaskId
+                ? createSubtaskEditor(subtask, handlers)
+                : createSubtaskItem(subtask, handlers)
+        );
+    });
 
-        const label = document.createElement("label");
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = subtask.done;
-        checkbox.addEventListener("change", () => handlers.onToggleSubtask(subtask.id, checkbox.checked));
-        const text = document.createElement("span");
-        text.textContent = subtask.title;
-        label.append(checkbox, text);
+    elements.created.textContent = formatTimestamp(task.createdAt);
+    elements.completed.textContent = task.completedAt === null ? "Not yet" : formatTimestamp(task.completedAt);
+}
+
+/**
+ * @param {HTMLUListElement} list
+ * @param {Sprint[]} sprints
+ * @param {Task[]} tasks
+ * @param {string} today
+ * @param {SprintListHandlers} handlers
+ */
+export function renderSprintList(list, sprints, tasks, today, handlers) {
+    list.replaceChildren();
+    if (sprints.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "empty";
+        empty.textContent = "No sprints";
+        list.appendChild(empty);
+        return;
+    }
+    sortSprints(sprints).forEach(sprint => {
+        const sprintTasks = tasks.filter(task => task.sprintId === sprint.id);
+        const timing = sprintTiming(sprint, today);
+        const item = document.createElement("li");
+
+        const info = document.createElement("div");
+        info.className = "sprint-info";
+        const name = document.createElement("span");
+        name.className = "sprint-name";
+        name.textContent = sprint.name;
+        const details = document.createElement("span");
+        details.className = "sprint-details";
+        const taskCount = sprintTasks.length === 1 ? "1 task" : `${sprintTasks.length} tasks`;
+        details.textContent = `${formatSprintRange(sprint)} · ${taskCount} · ${overallProgress(sprintTasks)}%`;
+        const status = document.createElement("span");
+        status.className = "sprint-timing";
+        status.dataset.state = timing.state;
+        status.textContent = timing.text;
+        info.append(name, details, status);
 
         item.append(
-            label,
-            createRemoveButton(`Remove subtask ${subtask.title}`, () => handlers.onRemoveSubtask(subtask.id))
+            info,
+            createEditButton(`Edit sprint ${sprint.name}`, () => handlers.onEdit(sprint.id)),
+            createRemoveButton(`Delete sprint ${sprint.name}`, () => handlers.onDelete(sprint.id))
         );
-        elements.subtasks.appendChild(item);
+        list.appendChild(item);
     });
+}
+
+/**
+ * @param {Sprint | null} sprint
+ * @param {string} today
+ */
+export function renderSprintSwitcher(sprint, today) {
+    byId("firstSprintBtn", HTMLButtonElement).classList.toggle("hidden", sprint !== null);
+    byId("sprintSwitcher", HTMLElement).classList.toggle("hidden", sprint === null);
+    byId("addSprintBtn", HTMLButtonElement).classList.toggle("hidden", sprint === null);
+    byId("newTaskBtn", HTMLButtonElement).disabled = sprint === null;
+    if (!sprint) {
+        return;
+    }
+    const range = formatShortRange(sprint);
+    const picker = byId("sprintPickerBtn", HTMLButtonElement);
+    const datesButton = byId("sprintDatesBtn", HTMLButtonElement);
+    byId("sprintPickerLabel", HTMLElement).textContent = sprint.name;
+    picker.setAttribute("aria-label", `Sprint: ${sprint.name}`);
+    byId("sprintDatesLabel", HTMLElement).textContent = range;
+    datesButton.setAttribute("aria-label", `Edit sprint dates, ${range}`);
+    datesButton.dataset.state = sprintTiming(sprint, today).state;
 }
