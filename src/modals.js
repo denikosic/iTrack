@@ -23,7 +23,7 @@ function focusableElements(modal) {
  */
 export function openModal(modal, focusTarget) {
     returnFocus.set(modal, document.activeElement);
-    modal.classList.remove("hidden");
+    modal.classList.remove("hidden", "closing");
     const target = focusTarget || focusableElements(modal)[0];
     if (target) {
         target.focus();
@@ -32,12 +32,37 @@ export function openModal(modal, focusTarget) {
 
 /**
  * @param {HTMLElement} modal
+ * @returns {boolean}
+ */
+export function isModalOpen(modal) {
+    return !modal.classList.contains("hidden") && !modal.classList.contains("closing");
+}
+
+/**
+ * @param {HTMLElement} modal
+ */
+function hideAfterAnimation(modal) {
+    modal.classList.add("closing");
+    const animations = modal.getAnimations({ subtree: true });
+    Promise.all(animations.map(animation => animation.finished)).then(
+        () => {
+            if (modal.classList.contains("closing")) {
+                modal.classList.remove("closing");
+                modal.classList.add("hidden");
+            }
+        },
+        () => {}
+    );
+}
+
+/**
+ * @param {HTMLElement} modal
  */
 export function closeModal(modal) {
-    if (modal.classList.contains("hidden")) {
+    if (!isModalOpen(modal)) {
         return;
     }
-    modal.classList.add("hidden");
+    hideAfterAnimation(modal);
     (closeListeners.get(modal) || []).forEach(listener => listener());
     const previous = returnFocus.get(modal);
     returnFocus.delete(modal);
@@ -93,7 +118,7 @@ export function setupModals() {
     });
 
     document.addEventListener("keydown", event => {
-        const [modal] = queryAll(".modal:not(.hidden)", HTMLElement);
+        const modal = queryAll(".modal:not(.hidden):not(.closing)", HTMLElement).at(-1);
         if (!modal) {
             return;
         }

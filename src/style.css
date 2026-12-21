@@ -83,7 +83,7 @@ body {
     display: inline-flex;
     align-items: stretch;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 0;
     background: var(--bg);
 }
 
@@ -98,19 +98,6 @@ body {
     font: inherit;
     white-space: nowrap;
     cursor: pointer;
-}
-
-.segment:first-child {
-    border-radius: 5px 0 0 5px;
-}
-
-.segment:last-child {
-    border-radius: 0 5px 5px 0;
-}
-
-.segment:only-child,
-.segment:first-child:has(+ .segment.hidden) {
-    border-radius: 5px;
 }
 
 .segment:hover,
@@ -193,9 +180,17 @@ body {
 }
 
 .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: 21px;
     font-weight: 700;
     letter-spacing: -0.02em;
+}
+
+.brand-logo {
+    width: 24px;
+    height: 24px;
 }
 
 :focus-visible {
@@ -210,7 +205,7 @@ body {
 .btn {
     padding: 8px 16px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 0;
     background: var(--panel);
     color: var(--text);
     font: inherit;
@@ -218,7 +213,7 @@ body {
 }
 
 .btn:hover {
-    border-color: var(--muted);
+    background: var(--border);
 }
 
 .btn.primary {
@@ -240,6 +235,78 @@ body {
 .btn.danger:hover {
     background: var(--danger);
     color: #fff;
+}
+
+.btn.destructive {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+}
+
+.btn.destructive:hover {
+    background: #c9434c;
+    border-color: #c9434c;
+}
+
+.btn.destructive:focus-visible {
+    outline-color: #fff;
+}
+
+.modal.confirm-modal {
+    z-index: 30;
+}
+
+.confirm-modal .modal-content {
+    width: min(400px, 92vw);
+}
+
+.confirm-modal h2 {
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.confirm-modal .btn {
+    padding: 5px 14px;
+}
+
+.confirm-message {
+    color: var(--muted);
+    line-height: 1.5;
+    word-break: break-word;
+}
+
+.sprint-countdown {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-left: 6px;
+    color: var(--danger);
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.sprint-countdown.hidden {
+    display: none;
+}
+
+.flag {
+    width: 20px;
+    height: 20px;
+    color: var(--danger);
+    fill: currentColor;
+}
+
+.flag .pole {
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.flag .cloth {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
 }
 
 .icon-btn {
@@ -283,8 +350,21 @@ body {
 }
 
 .column-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     font-size: 16px;
-    font-weight: 400;
+    font-weight: 600;
+}
+
+.column-chevron {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 .count {
@@ -320,6 +400,11 @@ body {
     background: var(--card);
     cursor: grab;
     user-select: none;
+    transition:
+        background 0.15s,
+        opacity 0.15s,
+        transform 0.15s,
+        border-color 0.15s;
 }
 
 .card::before {
@@ -336,22 +421,96 @@ body {
     background: #26272b;
 }
 
-.card.dragging {
-    opacity: 0.4;
+.card.lifted,
+.subtask-list li.lifted {
+    border-color: var(--accent);
+    background: #2c2e34;
+    transform: rotate(1.5deg);
 }
 
-.card.drop-before,
-.subtask-list li.drop-before {
-    box-shadow: 0 -3px 0 var(--accent);
+.card.dragging,
+.subtask-list li.dragging {
+    opacity: 0.35;
+    transform: scale(0.97);
+    border-style: dashed;
+}
+
+.card::after,
+.subtask-list li::after {
+    content: "";
+    position: absolute;
+    top: -7px;
+    left: -1px;
+    right: -1px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    opacity: 0;
+    transform: scaleX(0.6);
+    transition:
+        opacity 0.12s,
+        transform 0.18s ease-out;
+    pointer-events: none;
+}
+
+.subtask-list li {
+    position: relative;
+    transition:
+        background 0.15s,
+        opacity 0.15s,
+        transform 0.15s;
+}
+
+.subtask-list li.lifted {
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.subtask-list li::after {
+    top: -5px;
+}
+
+.card.drop-before::after,
+.subtask-list li.drop-before::after {
+    opacity: 1;
+    transform: none;
 }
 
 .column-body.drop-end::after,
 .subtask-list.drop-end::after {
     content: "";
     display: block;
+    flex-shrink: 0;
     height: 3px;
     border-radius: 2px;
     background: var(--accent);
+    animation: marker-in 0.18s ease-out;
+}
+
+.card.entering {
+    animation:
+        card-enter 0.25s ease-out,
+        card-highlight 1.4s ease-out;
+}
+
+@keyframes marker-in {
+    from {
+        opacity: 0;
+        transform: scaleX(0.6);
+    }
+}
+
+@keyframes card-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+}
+
+@keyframes card-highlight {
+    from {
+        border-color: var(--accent);
+        background: #262d3d;
+    }
 }
 
 .card-menu-btn {
@@ -361,7 +520,7 @@ body {
     width: 28px;
     height: 24px;
     border: none;
-    border-radius: 4px;
+    border-radius: 0;
     background: transparent;
     color: var(--muted);
     font-size: 18px;
@@ -386,6 +545,27 @@ body {
     border-radius: 8px;
     background: var(--panel);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    transform-origin: top;
+    animation: menu-in 0.14s ease-out;
+}
+
+.menu.above {
+    transform-origin: bottom;
+    animation-name: menu-in-above;
+}
+
+@keyframes menu-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.98);
+    }
+}
+
+@keyframes menu-in-above {
+    from {
+        opacity: 0;
+        transform: translateY(4px) scale(0.98);
+    }
 }
 
 .menu.hidden {
@@ -395,7 +575,7 @@ body {
 .menu-item {
     padding: 8px 12px;
     border: none;
-    border-radius: 4px;
+    border-radius: 0;
     background: none;
     color: var(--text);
     font: inherit;
@@ -484,8 +664,28 @@ body {
     transition: width 0.3s ease;
 }
 
+.progress-fill.instant {
+    transition: none;
+}
+
 .progress-fill.complete {
     background: var(--success);
+}
+
+.progress.celebrate {
+    animation: progress-glow 1.1s ease-out;
+}
+
+@keyframes progress-glow {
+    0% {
+        box-shadow: 0 0 0 0 rgba(76, 175, 106, 0);
+    }
+    25% {
+        box-shadow: 0 0 10px 2px rgba(76, 175, 106, 0.7);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(76, 175, 106, 0);
+    }
 }
 
 .overall {
@@ -515,6 +715,46 @@ body {
     align-items: center;
     background: rgba(0, 0, 0, 0.6);
     z-index: 10;
+    animation: backdrop-in 0.18s ease-out;
+}
+
+.modal .modal-content {
+    animation: modal-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.modal.closing {
+    pointer-events: none;
+    animation: backdrop-out 0.15s ease-in forwards;
+}
+
+.modal.closing .modal-content {
+    animation: modal-out 0.15s ease-in forwards;
+}
+
+@keyframes backdrop-in {
+    from {
+        background-color: rgba(0, 0, 0, 0);
+    }
+}
+
+@keyframes backdrop-out {
+    to {
+        background-color: rgba(0, 0, 0, 0);
+    }
+}
+
+@keyframes modal-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.96);
+    }
+}
+
+@keyframes modal-out {
+    to {
+        opacity: 0;
+        transform: scale(0.96);
+    }
 }
 
 .modal.hidden {
@@ -638,9 +878,38 @@ select {
     cursor: pointer;
 }
 
+.subtask-list li label span {
+    background: linear-gradient(currentColor, currentColor) 0 55% / 0 1px no-repeat;
+}
+
 .subtask-list li.completed label span {
     color: var(--muted);
-    text-decoration: line-through;
+    background-size: 100% 1px;
+}
+
+.subtask-list li.toggled.completed label span {
+    animation: strike 0.3s ease-out;
+}
+
+.subtask-list li.toggled:not(.completed) label span {
+    animation: unstrike 0.25s ease-out;
+}
+
+@keyframes strike {
+    from {
+        color: var(--text);
+        background-size: 0 1px;
+    }
+}
+
+@keyframes unstrike {
+    from {
+        color: var(--muted);
+        background-size: 100% 1px;
+    }
+    to {
+        background-size: 0 1px;
+    }
 }
 
 .remove-btn {
@@ -656,10 +925,60 @@ select {
 }
 
 input[type="checkbox"] {
+    appearance: none;
+    display: grid;
+    place-content: center;
+    flex-shrink: 0;
     width: 16px;
     height: 16px;
-    accent-color: var(--success);
+    margin: 0;
+    border: 1.5px solid var(--muted);
+    border-radius: 4px;
+    background: transparent;
     cursor: pointer;
+    transition:
+        background 0.15s,
+        border-color 0.15s;
+}
+
+input[type="checkbox"]::before {
+    content: "";
+    width: 8px;
+    height: 4px;
+    margin-top: -2px;
+    border-left: 2px solid #fff;
+    border-bottom: 2px solid #fff;
+    transform: rotate(-45deg) scale(0);
+    transition: transform 0.15s ease-out;
+}
+
+input[type="checkbox"]:checked {
+    border-color: var(--success);
+    background: var(--success);
+}
+
+input[type="checkbox"]:checked::before {
+    transform: rotate(-45deg) scale(1);
+}
+
+.subtask-list li.toggled input[type="checkbox"]:checked {
+    animation: check-pop 0.25s ease-out;
+}
+
+.subtask-list li.toggled input[type="checkbox"]:checked::before {
+    animation: check-draw 0.2s ease-out;
+}
+
+@keyframes check-pop {
+    50% {
+        transform: scale(1.18);
+    }
+}
+
+@keyframes check-draw {
+    from {
+        transform: rotate(-45deg) scale(0);
+    }
 }
 
 .check-row {
@@ -719,7 +1038,7 @@ select {
     height: 24px;
     padding: 0;
     border: none;
-    border-radius: 4px;
+    border-radius: 0;
     background: none;
     color: var(--muted);
     cursor: pointer;
@@ -770,18 +1089,6 @@ select {
 
 .timestamps dd {
     color: var(--text);
-}
-
-.overall-title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 6px 14px;
-}
-
-.sprint-range {
-    color: var(--muted);
-    font-weight: 400;
 }
 
 .sprint-timing {
@@ -885,7 +1192,7 @@ select {
     width: 28px;
     height: 28px;
     border: none;
-    border-radius: 4px;
+    border-radius: 0;
     background: none;
     color: var(--muted);
     transform: translateY(-50%);
@@ -1018,7 +1325,10 @@ select {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    * {
+    *,
+    *::before,
+    *::after {
         transition: none !important;
+        animation: none !important;
     }
 }

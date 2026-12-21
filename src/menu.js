@@ -67,6 +67,7 @@ function position() {
     const top = below + height > window.innerHeight - 8 ? Math.max(8, rect.top - height - 4) : below;
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
+    menu.classList.toggle("above", top < rect.top);
 }
 
 /**

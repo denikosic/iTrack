@@ -9,11 +9,12 @@
         />
         <meta name="theme-color" content="#1e1f22" />
         <title>iTrack</title>
+        <link rel="icon" type="image/png" href="./src/assets/logo.png" />
         <link rel="stylesheet" href="./src/style.css" />
     </head>
     <body>
         <header class="topbar">
-            <h1 class="brand">iTrack</h1>
+            <h1 class="brand"><img class="brand-logo" src="./src/assets/logo.png" alt="" />iTrack</h1>
             <div class="toolbar">
                 <div class="toolbar-group">
                     <button id="firstSprintBtn" type="button" class="btn hidden">New sprint</button>
@@ -36,6 +37,16 @@
                     <button id="addSprintBtn" type="button" class="btn icon-square hidden" aria-label="New sprint">
                         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                     </button>
+                    <span id="sprintCountdown" class="sprint-countdown hidden">
+                        <svg class="flag" viewBox="0 0 24 24" aria-hidden="true">
+                            <path class="pole" d="M5 3v18" />
+                            <rect class="cloth" x="6" y="4" width="14" height="9" />
+                            <path
+                                d="M6 4h3.5v3H6zM13 4h3.5v3H13zM9.5 7H13v3H9.5zM16.5 7H20v3h-3.5zM6 10h3.5v3H6zM13 10h3.5v3H13z"
+                            />
+                        </svg>
+                        <span id="sprintCountdownLabel"></span>
+                    </span>
                 </div>
                 <div class="toolbar-group grow">
                     <input
@@ -54,21 +65,33 @@
         <main class="board">
             <section class="column" data-status="open" aria-labelledby="column-open">
                 <div class="column-header">
-                    <h2 id="column-open">Open</h2>
+                    <h2 id="column-open">
+                        <svg class="column-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M15 6l-6 6 6 6" /></svg
+                        >Open
+                    </h2>
                     <span class="count" data-count="open" aria-label="Open task count">0</span>
                 </div>
                 <div class="column-body" data-drop="open"></div>
             </section>
             <section class="column" data-status="progress" aria-labelledby="column-progress">
                 <div class="column-header">
-                    <h2 id="column-progress">In Progress</h2>
+                    <h2 id="column-progress">
+                        <svg class="column-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M15 6l-6 6 6 6" /></svg
+                        >In Progress
+                    </h2>
                     <span class="count" data-count="progress" aria-label="In Progress task count">0</span>
                 </div>
                 <div class="column-body" data-drop="progress"></div>
             </section>
             <section class="column" data-status="done" aria-labelledby="column-done">
                 <div class="column-header">
-                    <h2 id="column-done">Done</h2>
+                    <h2 id="column-done">
+                        <svg class="column-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M15 6l-6 6 6 6" /></svg
+                        >Done
+                    </h2>
                     <span class="count" data-count="done" aria-label="Done task count">0</span>
                 </div>
                 <div class="column-body" data-drop="done"></div>
@@ -77,11 +100,7 @@
 
         <footer class="overall">
             <div class="overall-label">
-                <span class="overall-title">
-                    <span id="overallTitle">Overall progress</span>
-                    <span id="sprintRange" class="sprint-range"></span>
-                    <span id="sprintTiming" class="sprint-timing"></span>
-                </span>
+                <span>Sprint progress</span>
                 <span id="overallPercent">0%</span>
             </div>
             <div
@@ -91,7 +110,7 @@
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow="0"
-                aria-label="Overall progress"
+                aria-label="Sprint progress"
             >
                 <div class="progress-fill"></div>
             </div>
@@ -260,6 +279,23 @@
                         <button id="saveSprintBtn" type="submit" class="btn primary">Add sprint</button>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <div id="confirmModal" class="modal confirm-modal hidden">
+            <div
+                class="modal-content"
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="confirmHeading"
+                aria-describedby="confirmMessage"
+            >
+                <h2 id="confirmHeading"></h2>
+                <p id="confirmMessage" class="confirm-message"></p>
+                <div class="modal-actions end">
+                    <button type="button" class="btn" data-close>Cancel</button>
+                    <button id="confirmActionBtn" type="button" class="btn destructive"></button>
+                </div>
             </div>
         </div>
 

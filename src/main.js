@@ -29,8 +29,9 @@ import {
 import { visibleTasks } from "./filters.js";
 import { loadData, loadPreferences, saveData, savePreferences } from "./storage.js";
 import { byId, itemAfter, query, queryAll } from "./dom.js";
-import { closeModal, onModalClose, openModal, setupModals } from "./modals.js";
+import { closeModal, isModalOpen, onModalClose, openModal, setupModals } from "./modals.js";
 import { closeMenu, openMenu, setupMenu } from "./menu.js";
+import { confirmAction } from "./confirm.js";
 import {
     renderBoard,
     renderDetails,
@@ -54,6 +55,10 @@ let draftSubtasks = [];
 let activeTaskId = null;
 /** @type {string | null} */
 let editingSubtaskId = null;
+/** @type {string | null} */
+let toggledSubtaskId = null;
+/** @type {string | null} */
+let enteringTaskId = null;
 /** @type {string | null} */
 let editingSprintId = null;
 /** @type {string | null} */
@@ -102,17 +107,29 @@ const detailsElements = {
     completed: byId("detailsCompleted", HTMLElement)
 };
 
+/**
+ * @param {HTMLElement} element
+ */
+function liftForDrag(element) {
+    element.classList.add("lifted");
+    requestAnimationFrame(() => {
+        if (element.classList.contains("lifted")) {
+            element.classList.replace("lifted", "dragging");
+        }
+    });
+}
+
 /** @type {import("./render.js").BoardHandlers} */
 const boardHandlers = {
     onOpen: openDetails,
     onMenu: openCardMenu,
     onDragStart: (taskId, card) => {
         draggedTaskId = taskId;
-        card.classList.add("dragging");
+        liftForDrag(card);
         closeMenu();
     },
     onDragEnd: card => {
-        card.classList.remove("dragging");
+        card.classList.remove("lifted", "dragging");
         draggedTaskId = null;
         clearDropMarkers();
     }
@@ -120,7 +137,10 @@ const boardHandlers = {
 
 /** @type {import("./render.js").DetailsHandlers} */
 const detailsHandlers = {
-    onToggleSubtask: (subtaskId, done) => updateActiveTask(task => toggleSubtask(task, subtaskId, done)),
+    onToggleSubtask: (subtaskId, done) => {
+        toggledSubtaskId = subtaskId;
+        updateActiveTask(task => toggleSubtask(task, subtaskId, done));
+    },
     onRemoveSubtask: subtaskId => updateActiveTask(task => removeSubtask(task, subtaskId)),
     onEditSubtask: subtaskId => {
         editingSubtaskId = subtaskId;
@@ -147,10 +167,10 @@ const detailsHandlers = {
     },
     onSubtaskDragStart: (subtaskId, item) => {
         draggedSubtaskId = subtaskId;
-        item.classList.add("dragging");
+        liftForDrag(item);
     },
     onSubtaskDragEnd: item => {
-        item.classList.remove("dragging");
+        item.classList.remove("lifted", "dragging");
         draggedSubtaskId = null;
         clearDropMarkers();
     }
@@ -202,15 +222,14 @@ function render() {
     const sprint = currentSprint();
     const sprintId = sprint?.id ?? null;
     renderSprintSwitcher(sprint, today);
-    renderBoard(visibleTasks(data.tasks, { search, sprintId }), boardHandlers);
+    renderBoard(visibleTasks(data.tasks, { search, sprintId }), boardHandlers, enteringTaskId);
+    enteringTaskId = null;
     renderProgress(
         data.tasks.filter(task => task.sprintId === sprintId),
-        sprint,
-        sprint?.name ?? "Overall progress",
-        today
+        sprint
     );
     renderActiveDetails();
-    if (!sprintsModal.classList.contains("hidden")) {
+    if (isModalOpen(sprintsModal)) {
         renderSprintList(sprintList, data.sprints, data.tasks, today, sprintListHandlers);
     }
 }
@@ -218,7 +237,15 @@ function render() {
 function renderActiveDetails() {
     const task = getTask(activeTaskId);
     if (task) {
-        renderDetails(task, data.sprints, toDateKey(), editingSubtaskId, detailsElements, detailsHandlers);
+        renderDetails(
+            task,
+            data.sprints,
+            toDateKey(),
+            { editingSubtaskId, toggledSubtaskId },
+            detailsElements,
+            detailsHandlers
+        );
+        toggledSubtaskId = null;
     }
 }
 
@@ -284,10 +311,15 @@ onModalClose(detailsModal, () => {
 
 /**
  * @param {Task} task
- * @returns {boolean}
+ * @returns {Promise<boolean>}
  */
-function deleteTask(task) {
-    if (!confirm(`Delete "${task.title}"?`)) {
+async function deleteTask(task) {
+    const confirmed = await confirmAction({
+        title: "Delete task",
+        message: `"${task.title}" and its subtasks will be permanently deleted.`,
+        confirmLabel: "Delete"
+    });
+    if (!confirmed) {
         return false;
     }
     data.tasks = data.tasks.filter(item => item.id !== task.id);
@@ -310,7 +342,9 @@ function openCardMenu(taskId, button) {
         {
             label: "Duplicate",
             action: () => {
-                data.tasks.splice(data.tasks.indexOf(task) + 1, 0, duplicateTask(task));
+                const copy = duplicateTask(task);
+                data.tasks.splice(data.tasks.indexOf(task) + 1, 0, copy);
+                enteringTaskId = copy.id;
                 commit();
             }
         }
@@ -329,10 +363,10 @@ function openCardMenu(taskId, button) {
         label: "Delete",
         danger: true,
         separatorBefore: true,
-        action: () => {
-            if (deleteTask(task)) {
+        action: async () => {
+            if (await deleteTask(task)) {
                 newTaskButton.focus();
-            } else {
+            } else if (document.contains(button)) {
                 button.focus();
             }
         }
@@ -495,14 +529,14 @@ byId("createTaskBtn", HTMLButtonElement).addEventListener("click", () => {
     if (pending) {
         draftSubtasks.push(pending);
     }
-    data.tasks.push(
-        createTask({
-            title,
-            description: taskDescriptionInput.value.trim(),
-            sprintId: taskSprintInput.value,
-            subtasks: draftSubtasks
-        })
-    );
+    const task = createTask({
+        title,
+        description: taskDescriptionInput.value.trim(),
+        sprintId: taskSprintInput.value,
+        subtasks: draftSubtasks
+    });
+    data.tasks.push(task);
+    enteringTaskId = task.id;
     commit();
     closeModal(newTaskModal);
 });
@@ -556,9 +590,9 @@ detailsSubtaskInput.addEventListener("keydown", event => {
     }
 });
 
-byId("deleteTaskBtn", HTMLButtonElement).addEventListener("click", () => {
+byId("deleteTaskBtn", HTMLButtonElement).addEventListener("click", async () => {
     const task = getTask(activeTaskId);
-    if (!task || !deleteTask(task)) {
+    if (!task || !(await deleteTask(task))) {
         return;
     }
     closeModal(detailsModal);
@@ -614,7 +648,7 @@ function startSprintEdit(sprintId) {
 /**
  * @param {string} sprintId
  */
-function deleteSprint(sprintId) {
+async function deleteSprint(sprintId) {
     const sprint = getSprint(sprintId);
     if (!sprint) {
         return;
@@ -622,9 +656,10 @@ function deleteSprint(sprintId) {
     const count = data.tasks.filter(task => task.sprintId === sprintId).length;
     const message =
         count === 0
-            ? `Delete "${sprint.name}"?`
-            : `Delete "${sprint.name}" and its ${count === 1 ? "1 task" : `${count} tasks`}?`;
-    if (!confirm(message)) {
+            ? `"${sprint.name}" will be permanently deleted.`
+            : `"${sprint.name}" and its ${count === 1 ? "1 task" : `${count} tasks`} will be permanently deleted.`;
+    const confirmed = await confirmAction({ title: "Delete sprint", message, confirmLabel: "Delete" });
+    if (!confirmed || !getSprint(sprintId)) {
         return;
     }
     data.sprints = data.sprints.filter(item => item.id !== sprintId);

@@ -26,6 +26,12 @@ import { formatShortRange, formatSprintRange, sortSprints, sprintTiming } from "
  */
 
 /**
+ * @typedef {object} DetailsView
+ * @property {string | null} editingSubtaskId
+ * @property {string | null} toggledSubtaskId
+ */
+
+/**
  * @typedef {object} DetailsElements
  * @property {HTMLInputElement} title
  * @property {HTMLSelectElement} status
@@ -78,20 +84,39 @@ export function formatTimestamp(timestamp) {
 /**
  * @param {HTMLElement} bar
  * @param {number} percent
+ * @param {string} [key]
  */
-export function setFill(bar, percent) {
+export function setFill(bar, percent, key = "") {
     bar.setAttribute("aria-valuenow", String(percent));
     const fill = query(".progress-fill", HTMLElement, bar);
+    const sameItem = bar.dataset.key === key;
+    const reachedComplete = sameItem && percent === 100 && !fill.classList.contains("complete");
+    bar.dataset.key = key;
+    fill.classList.toggle("instant", !sameItem);
     fill.style.width = percent + "%";
     fill.classList.toggle("complete", percent === 100);
+    if (!sameItem) {
+        void fill.offsetWidth;
+        fill.classList.remove("instant");
+    }
+    bar.classList.remove("celebrate");
+    if (reachedComplete) {
+        void bar.offsetWidth;
+        bar.classList.add("celebrate");
+        bar.addEventListener("animationend", () => bar.classList.remove("celebrate"), { once: true });
+    }
 }
+
+/** @type {Map<string, number>} */
+const previousCardProgress = new Map();
 
 /**
  * @param {number} percent
  * @param {string} label
+ * @param {string} [key]
  * @returns {HTMLElement}
  */
-function createProgressBar(percent, label) {
+function createProgressBar(percent, label, key = "") {
     const bar = document.createElement("div");
     bar.className = "progress";
     bar.setAttribute("role", "progressbar");
@@ -101,7 +126,7 @@ function createProgressBar(percent, label) {
     const fill = document.createElement("div");
     fill.className = "progress-fill";
     bar.appendChild(fill);
-    setFill(bar, percent);
+    setFill(bar, percent, key);
     return bar;
 }
 
@@ -138,7 +163,7 @@ function createEditButton(label, onClick) {
 /**
  * @param {Task} task
  * @param {BoardHandlers} handlers
- * @returns {HTMLElement}
+ * @returns {{ card: HTMLElement, update: (() => void) | null }}
  */
 function createCard(task, handlers) {
     const progress = getProgress(task);
@@ -181,7 +206,10 @@ function createCard(task, handlers) {
     percent.textContent = progress + "%";
     meta.append(statusLabel, info, percent);
 
-    card.append(menuButton, title, createProgressBar(progress, `${task.title} progress`), meta);
+    const previous = previousCardProgress.get(task.id) ?? progress;
+    const bar = createProgressBar(previous, `${task.title} progress`, task.id);
+    previousCardProgress.set(task.id, progress);
+    card.append(menuButton, title, bar, meta);
 
     card.addEventListener("dragstart", event => {
         if (event.dataTransfer) {
@@ -199,14 +227,17 @@ function createCard(task, handlers) {
         }
     });
 
-    return card;
+    return { card, update: previous === progress ? null : () => setFill(bar, progress, task.id) };
 }
 
 /**
  * @param {Task[]} tasks
  * @param {BoardHandlers} handlers
+ * @param {string | null} [enteringTaskId]
  */
-export function renderBoard(tasks, handlers) {
+export function renderBoard(tasks, handlers, enteringTaskId = null) {
+    /** @type {Array<() => void>} */
+    const updates = [];
     const columns = groupByStatus(tasks);
     STATUSES.forEach(status => {
         const columnTasks = columns[status];
@@ -219,34 +250,32 @@ export function renderBoard(tasks, handlers) {
             empty.textContent = "No tasks";
             body.appendChild(empty);
         }
-        columnTasks.forEach(task => body.appendChild(createCard(task, handlers)));
+        columnTasks.forEach(task => {
+            const { card, update } = createCard(task, handlers);
+            body.appendChild(card);
+            if (update) {
+                updates.push(update);
+            }
+            if (task.id === enteringTaskId) {
+                card.classList.add("entering");
+                card.scrollIntoView({ block: "nearest" });
+            }
+        });
     });
+    if (updates.length > 0) {
+        void document.body.offsetWidth;
+        updates.forEach(update => update());
+    }
 }
 
 /**
  * @param {Task[]} tasks
  * @param {Sprint | null} sprint
- * @param {string} title
- * @param {string} today
  */
-export function renderProgress(tasks, sprint, title, today) {
+export function renderProgress(tasks, sprint) {
     const percent = overallProgress(tasks);
-    byId("overallTitle", HTMLElement).textContent = title;
     byId("overallPercent", HTMLElement).textContent = percent + "%";
-    setFill(byId("overallBar", HTMLElement), percent);
-
-    const range = byId("sprintRange", HTMLElement);
-    const timing = byId("sprintTiming", HTMLElement);
-    if (sprint) {
-        const status = sprintTiming(sprint, today);
-        range.textContent = formatSprintRange(sprint);
-        timing.textContent = status.text;
-        timing.dataset.state = status.state;
-    } else {
-        range.textContent = "";
-        timing.textContent = "";
-        delete timing.dataset.state;
-    }
+    setFill(byId("overallBar", HTMLElement), percent, sprint?.id ?? "");
 }
 
 /**
@@ -335,11 +364,13 @@ function createSubtaskEditor(subtask, handlers) {
 /**
  * @param {Subtask} subtask
  * @param {DetailsHandlers} handlers
+ * @param {boolean} toggled
  * @returns {HTMLLIElement}
  */
-function createSubtaskItem(subtask, handlers) {
+function createSubtaskItem(subtask, handlers, toggled) {
     const item = document.createElement("li");
     item.classList.toggle("completed", subtask.done);
+    item.classList.toggle("toggled", toggled);
     item.dataset.id = subtask.id;
     item.draggable = true;
 
@@ -378,11 +409,11 @@ function createSubtaskItem(subtask, handlers) {
  * @param {Task} task
  * @param {Sprint[]} sprints
  * @param {string} today
- * @param {string | null} editingSubtaskId
+ * @param {DetailsView} view
  * @param {DetailsElements} elements
  * @param {DetailsHandlers} handlers
  */
-export function renderDetails(task, sprints, today, editingSubtaskId, elements, handlers) {
+export function renderDetails(task, sprints, today, view, elements, handlers) {
     const progress = getProgress(task);
     if (document.activeElement !== elements.title) {
         elements.title.value = task.title;
@@ -393,7 +424,7 @@ export function renderDetails(task, sprints, today, editingSubtaskId, elements, 
     elements.status.value = task.status;
     renderSprintPicker(elements.sprint, sprints, task.sprintId, today);
     elements.percent.textContent = progress + "% complete";
-    setFill(elements.bar, progress);
+    setFill(elements.bar, progress, task.id);
 
     elements.mainDoneRow.classList.toggle("hidden", task.subtasks.length > 0);
     elements.mainDoneCheck.checked = task.done;
@@ -401,9 +432,9 @@ export function renderDetails(task, sprints, today, editingSubtaskId, elements, 
     elements.subtasks.replaceChildren();
     task.subtasks.forEach(subtask => {
         elements.subtasks.appendChild(
-            subtask.id === editingSubtaskId
+            subtask.id === view.editingSubtaskId
                 ? createSubtaskEditor(subtask, handlers)
-                : createSubtaskItem(subtask, handlers)
+                : createSubtaskItem(subtask, handlers, subtask.id === view.toggledSubtaskId)
         );
     });
 
@@ -464,6 +495,7 @@ export function renderSprintSwitcher(sprint, today) {
     byId("firstSprintBtn", HTMLButtonElement).classList.toggle("hidden", sprint !== null);
     byId("sprintSwitcher", HTMLElement).classList.toggle("hidden", sprint === null);
     byId("addSprintBtn", HTMLButtonElement).classList.toggle("hidden", sprint === null);
+    byId("sprintCountdown", HTMLElement).classList.toggle("hidden", sprint === null);
     byId("newTaskBtn", HTMLButtonElement).disabled = sprint === null;
     if (!sprint) {
         return;
@@ -475,5 +507,9 @@ export function renderSprintSwitcher(sprint, today) {
     picker.setAttribute("aria-label", `Sprint: ${sprint.name}`);
     byId("sprintDatesLabel", HTMLElement).textContent = range;
     datesButton.setAttribute("aria-label", `Edit sprint dates, ${range}`);
-    datesButton.dataset.state = sprintTiming(sprint, today).state;
+    const timing = sprintTiming(sprint, today);
+    datesButton.dataset.state = timing.state;
+    const countdown = byId("sprintCountdown", HTMLElement);
+    countdown.dataset.state = timing.state;
+    byId("sprintCountdownLabel", HTMLElement).textContent = timing.text;
 }

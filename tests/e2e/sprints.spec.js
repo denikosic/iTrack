@@ -15,7 +15,7 @@ test("requires a sprint before tasks can be added", async ({ page }) => {
     await expect(page.locator("#sprintPickerBtn")).toHaveText("Sprint 1");
     await expect(page.getByRole("button", { name: "New sprint" })).toBeVisible();
     await expect(page.getByRole("button", { name: "New task" })).toBeEnabled();
-    await expect(page.locator("#sprintTiming")).toHaveText("13 days left");
+    await expect(page.locator("#sprintCountdown")).toHaveText("13 days left");
 });
 
 test("uses day, month and year for sprint dates", async ({ page }) => {
@@ -43,7 +43,8 @@ test("shows the tasks of the selected sprint", async ({ page }) => {
     await expect(page.locator("#sprintPickerBtn")).toHaveText("Sprint Beta");
     await expect(page.locator(".card")).toHaveCount(0);
     await createTask(page, "Beta task", ["Part"]);
-    await expect(page.locator(".overall")).toContainText("Sprint Beta");
+    await expect(page.locator(".overall-label")).toContainText("Sprint progress");
+    await expect(page.locator(".overall-label")).not.toContainText("Sprint Beta");
 
     await chooseFromSprintMenu(page, "Sprint Alpha");
     await expect(page.locator(".card")).toHaveText([/Alpha task/]);
@@ -85,7 +86,7 @@ test("edits sprint dates from the date button", async ({ page }) => {
 test("marks a sprint past its deadline as ended", async ({ page }) => {
     await page.goto("/");
     await createSprint(page, "Old sprint", "01.01.2020.", "14.01.2020.");
-    await expect(page.locator("#sprintTiming")).toContainText("Ended");
+    await expect(page.locator("#sprintCountdown")).toContainText("Ended");
     await expect(page.locator("#sprintDatesBtn")).toHaveAttribute("data-state", "ended");
 });
 
@@ -108,11 +109,11 @@ test("deletes a sprint together with its tasks", async ({ page }) => {
 
     await chooseFromSprintMenu(page, "Manage sprints…");
     const dialog = page.getByRole("dialog", { name: "Sprints" });
-    page.once("dialog", confirmDialog => {
-        expect(confirmDialog.message()).toBe('Delete "Remove" and its 1 task?');
-        confirmDialog.accept();
-    });
     await dialog.getByRole("button", { name: "Delete sprint Remove" }).click();
+    const confirmDialog = page.getByRole("alertdialog", { name: "Delete sprint" });
+    await expect(confirmDialog).toContainText('"Remove" and its 1 task will be permanently deleted.');
+    await confirmDialog.getByRole("button", { name: "Delete" }).click();
+    await expect(confirmDialog).toBeHidden();
     await expect(dialog.getByRole("listitem")).toHaveCount(1);
     await page.keyboard.press("Escape");
 
@@ -155,4 +156,11 @@ test("chooses the sprint right after the task name", async ({ page }) => {
 
     await chooseFromSprintMenu(page, "Current");
     await expect(page.locator(".card")).toHaveText([/Planned for current/]);
+});
+
+test("shows the days left next to the sprint", async ({ page }) => {
+    await page.goto("/");
+    await createSprint(page, "Countdown", typedDate(daysFromToday(0)), typedDate(daysFromToday(7)));
+    await expect(page.locator("#sprintCountdown")).toHaveText("7 days left");
+    await expect(page.locator("#sprintCountdown .flag")).toBeVisible();
 });

@@ -58,8 +58,15 @@ test("renames and deletes a task", async ({ page }) => {
     await title.press("Enter");
     await expect(column(page, "open").locator(".card")).toContainText("New name");
 
-    page.once("dialog", dialog => dialog.accept());
     await page.getByRole("button", { name: "Delete task" }).click();
+    const confirmDialog = page.getByRole("alertdialog", { name: "Delete task" });
+    await expect(confirmDialog).toContainText('"New name" and its subtasks will be permanently deleted.');
+    await confirmDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirmDialog).toBeHidden();
+    await expect(column(page, "open").locator(".card")).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Delete task" }).click();
+    await confirmDialog.getByRole("button", { name: "Delete" }).click();
     await expect(column(page, "open").locator(".card")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "New task" })).toBeFocused();
 });
@@ -135,9 +142,9 @@ test("uses the card menu to duplicate, move and delete", async ({ page }) => {
     await page.getByRole("menuitem", { name: "Move to Done" }).click();
     await expect(column(page, "done").locator(".card")).toContainText("1/1 subtasks");
 
-    page.once("dialog", dialog => dialog.accept());
     await page.getByRole("button", { name: "Actions for Menu task (copy)" }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("alertdialog", { name: "Delete task" }).getByRole("button", { name: "Delete" }).click();
     await expect(page.locator(".card")).toHaveCount(1);
 });
 
