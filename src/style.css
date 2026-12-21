@@ -17,7 +17,8 @@
     --danger: #e0505a;
 }
 
-html, body {
+html,
+body {
     height: 100%;
 }
 
@@ -32,10 +33,21 @@ body {
 
 .topbar {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     align-items: center;
     padding: 14px 24px;
     border-bottom: 1px solid var(--border);
+}
+
+.brand {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 .btn {
@@ -111,7 +123,11 @@ body {
     padding: 12px 16px;
     background: var(--panel);
     border-bottom: 1px solid var(--border);
+}
+
+.column-header h2 {
     font-size: 16px;
+    font-weight: 400;
 }
 
 .count {
@@ -301,7 +317,8 @@ body {
     letter-spacing: 0.04em;
 }
 
-input[type="text"] {
+input[type="text"],
+select {
     width: 100%;
     padding: 9px 12px;
     border: 1px solid var(--border);
@@ -312,7 +329,8 @@ input[type="text"] {
     outline: none;
 }
 
-input[type="text"]:focus {
+input[type="text"]:focus,
+select:focus {
     border-color: var(--accent);
 }
 
@@ -334,14 +352,16 @@ input[type="text"]:focus {
     gap: 8px;
 }
 
-.draft-list, .subtask-list {
+.draft-list,
+.subtask-list {
     display: flex;
     flex-direction: column;
     gap: 6px;
     list-style: none;
 }
 
-.draft-list li, .subtask-list li {
+.draft-list li,
+.subtask-list li {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -350,7 +370,8 @@ input[type="text"]:focus {
     background: var(--bg);
 }
 
-.draft-list li span, .subtask-list li label {
+.draft-list li span,
+.subtask-list li label {
     flex: 1;
     word-break: break-word;
 }
@@ -407,11 +428,16 @@ input[type="checkbox"] {
     color: var(--muted);
 }
 
-.badge {
-    padding: 3px 10px;
-    border-radius: 4px;
-    background: var(--bg);
-    font-size: 12px;
+.status-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.status-field select {
+    width: auto;
+    padding: 5px 10px;
+    cursor: pointer;
 }
 
 .modal-actions {
@@ -430,4 +456,45 @@ input[type="checkbox"] {
     font-size: 13px;
     text-align: center;
     padding: 20px 0;
+}
+
+@media (max-width: 768px) {
+    html,
+    body {
+        height: auto;
+        min-height: 100%;
+    }
+
+    .topbar {
+        padding: 12px 16px;
+    }
+
+    .board {
+        grid-template-columns: 1fr;
+    }
+
+    .column {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .column-body {
+        overflow-y: visible;
+    }
+
+    .overall {
+        position: sticky;
+        bottom: 0;
+        padding: 12px 16px 14px;
+    }
+
+    .modal-content {
+        padding: 18px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+    }
 }

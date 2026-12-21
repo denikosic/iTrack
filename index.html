@@ -1,100 +1,135 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>iTrack</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-    <header class="topbar">
-        <button id="newTaskBtn" class="btn primary">New task</button>
-    </header>
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta
+            name="description"
+            content="iTrack is a Kanban task tracker with subtasks, progress tracking and drag and drop."
+        />
+        <meta name="theme-color" content="#1e1f22" />
+        <title>iTrack</title>
+        <link rel="stylesheet" href="./src/style.css" />
+    </head>
+    <body>
+        <header class="topbar">
+            <h1 class="brand">iTrack</h1>
+            <button id="newTaskBtn" type="button" class="btn primary">New task</button>
+        </header>
 
-    <main class="board">
-        <section class="column" data-status="open">
-            <div class="column-header">
-                <span>Open</span>
-                <span class="count" data-count="open">0</span>
-            </div>
-            <div class="column-body" data-drop="open"></div>
-        </section>
-        <section class="column" data-status="progress">
-            <div class="column-header">
-                <span>In Progress</span>
-                <span class="count" data-count="progress">0</span>
-            </div>
-            <div class="column-body" data-drop="progress"></div>
-        </section>
-        <section class="column" data-status="done">
-            <div class="column-header">
-                <span>Done</span>
-                <span class="count" data-count="done">0</span>
-            </div>
-            <div class="column-body" data-drop="done"></div>
-        </section>
-    </main>
+        <main class="board">
+            <section class="column" data-status="open" aria-labelledby="column-open">
+                <div class="column-header">
+                    <h2 id="column-open">Open</h2>
+                    <span class="count" data-count="open" aria-label="Open task count">0</span>
+                </div>
+                <div class="column-body" data-drop="open"></div>
+            </section>
+            <section class="column" data-status="progress" aria-labelledby="column-progress">
+                <div class="column-header">
+                    <h2 id="column-progress">In Progress</h2>
+                    <span class="count" data-count="progress" aria-label="In Progress task count">0</span>
+                </div>
+                <div class="column-body" data-drop="progress"></div>
+            </section>
+            <section class="column" data-status="done" aria-labelledby="column-done">
+                <div class="column-header">
+                    <h2 id="column-done">Done</h2>
+                    <span class="count" data-count="done" aria-label="Done task count">0</span>
+                </div>
+                <div class="column-body" data-drop="done"></div>
+            </section>
+        </main>
 
-    <footer class="overall">
-        <div class="overall-label">
-            <span>Overall progress</span>
-            <span id="overallPercent">0%</span>
-        </div>
-        <div class="progress big">
-            <div id="overallFill" class="progress-fill"></div>
-        </div>
-    </footer>
+        <footer class="overall">
+            <div class="overall-label">
+                <span>Overall progress</span>
+                <span id="overallPercent">0%</span>
+            </div>
+            <div
+                id="overallBar"
+                class="progress big"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+                aria-label="Overall progress"
+            >
+                <div class="progress-fill"></div>
+            </div>
+        </footer>
 
-    <div id="newTaskModal" class="modal hidden">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2>New task</h2>
-                <button class="icon-btn" data-close>&times;</button>
-            </div>
-            <label class="field-label" for="taskTitleInput">Task name</label>
-            <input id="taskTitleInput" type="text" placeholder="Main task name" autocomplete="off">
-            <label class="field-label" for="subtaskInput">Subtasks (optional)</label>
-            <div class="inline">
-                <input id="subtaskInput" type="text" placeholder="Subtask name" autocomplete="off">
-                <button id="addSubtaskBtn" class="btn">Add</button>
-            </div>
-            <ul id="newSubtaskList" class="draft-list"></ul>
-            <div class="modal-actions">
-                <button class="btn" data-close>Cancel</button>
-                <button id="createTaskBtn" class="btn primary">Create</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="detailsModal" class="modal hidden">
-        <div class="modal-content">
-            <div class="modal-header">
-                <input id="detailsTitle" class="title-input" type="text">
-                <button class="icon-btn" data-close>&times;</button>
-            </div>
-            <div class="details-meta">
-                <span id="detailsStatus" class="badge"></span>
-                <span id="detailsPercent"></span>
-            </div>
-            <div class="progress">
-                <div id="detailsFill" class="progress-fill"></div>
-            </div>
-            <label id="mainDoneRow" class="check-row">
-                <input id="mainDoneCheck" type="checkbox">
-                <span>Mark task as done</span>
-            </label>
-            <ul id="detailsSubtasks" class="subtask-list"></ul>
-            <div class="inline">
-                <input id="detailsSubtaskInput" type="text" placeholder="Add subtask" autocomplete="off">
-                <button id="detailsAddSubtaskBtn" class="btn">Add</button>
-            </div>
-            <div class="modal-actions">
-                <button id="deleteTaskBtn" class="btn danger">Delete task</button>
-                <button class="btn primary" data-close>Close</button>
+        <div id="newTaskModal" class="modal hidden">
+            <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="newTaskHeading">
+                <div class="modal-header">
+                    <h2 id="newTaskHeading">New task</h2>
+                    <button type="button" class="icon-btn" data-close aria-label="Close">&times;</button>
+                </div>
+                <label class="field-label" for="taskTitleInput">Task name</label>
+                <input id="taskTitleInput" type="text" placeholder="Main task name" autocomplete="off" />
+                <label class="field-label" for="subtaskInput">Subtasks (optional)</label>
+                <div class="inline">
+                    <input id="subtaskInput" type="text" placeholder="Subtask name" autocomplete="off" />
+                    <button id="addSubtaskBtn" type="button" class="btn">Add</button>
+                </div>
+                <ul id="newSubtaskList" class="draft-list"></ul>
+                <div class="modal-actions">
+                    <button type="button" class="btn" data-close>Cancel</button>
+                    <button id="createTaskBtn" type="button" class="btn primary">Create</button>
+                </div>
             </div>
         </div>
-    </div>
 
-    <script src="script.js"></script>
-</body>
+        <div id="detailsModal" class="modal hidden">
+            <div class="modal-content" role="dialog" aria-modal="true" aria-label="Task details">
+                <div class="modal-header">
+                    <input id="detailsTitle" class="title-input" type="text" aria-label="Task name" />
+                    <button type="button" class="icon-btn" data-close aria-label="Close">&times;</button>
+                </div>
+                <div class="details-meta">
+                    <label class="status-field">
+                        <span class="field-label">Status</span>
+                        <select id="detailsStatus">
+                            <option value="open">Open</option>
+                            <option value="progress">In Progress</option>
+                            <option value="done">Done</option>
+                        </select>
+                    </label>
+                    <span id="detailsPercent"></span>
+                </div>
+                <div
+                    id="detailsBar"
+                    class="progress"
+                    role="progressbar"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="0"
+                    aria-label="Task progress"
+                >
+                    <div class="progress-fill"></div>
+                </div>
+                <label id="mainDoneRow" class="check-row">
+                    <input id="mainDoneCheck" type="checkbox" />
+                    <span>Mark task as done</span>
+                </label>
+                <ul id="detailsSubtasks" class="subtask-list" aria-label="Subtasks"></ul>
+                <div class="inline">
+                    <input
+                        id="detailsSubtaskInput"
+                        type="text"
+                        placeholder="Add subtask"
+                        autocomplete="off"
+                        aria-label="New subtask name"
+                    />
+                    <button id="detailsAddSubtaskBtn" type="button" class="btn">Add</button>
+                </div>
+                <div class="modal-actions">
+                    <button id="deleteTaskBtn" type="button" class="btn danger">Delete task</button>
+                    <button type="button" class="btn primary" data-close>Close</button>
+                </div>
+            </div>
+        </div>
+
+        <script type="module" src="./src/main.js"></script>
+    </body>
 </html>
