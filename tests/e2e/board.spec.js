@@ -1,0 +1,105 @@
+import { expect, test } from "@playwright/test";
+
+/** @typedef {import("@playwright/test").Page} Page */
+
+/**
+ * @param {Page} page
+ * @param {string} status
+ */
+function column(page, status) {
+    return page.locator(`[data-drop="${status}"]`);
+}
+
+/**
+ * @param {Page} page
+ * @param {string} title
+ * @param {string[]} [subtasks]
+ */
+async function createTask(page, title, subtasks = []) {
+    await page.getByRole("button", { name: "New task" }).click();
+    const dialog = page.getByRole("dialog", { name: "New task" });
+    await dialog.getByLabel("Task name").fill(title);
+    for (const subtask of subtasks) {
+        await dialog.getByPlaceholder("Subtask name").fill(subtask);
+        await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    }
+    await dialog.getByRole("button", { name: "Create" }).click();
+    await expect(dialog).toBeHidden();
+}
+
+test.beforeEach(async ({ page }) => {
+    await page.goto("/");
+});
+
+test("shows an empty board", async ({ page }) => {
+    await expect(page.getByRole("heading", { name: "iTrack" })).toBeVisible();
+    await expect(column(page, "open")).toContainText("No tasks");
+    await expect(page.locator("#overallPercent")).toHaveText("0%");
+});
+
+test("creates a task with subtasks and tracks progress", async ({ page }) => {
+    await createTask(page, "Launch website", ["Design", "Build"]);
+
+    const card = column(page, "open").locator(".card");
+    await expect(card).toContainText("Launch website");
+    await expect(card).toContainText("0/2 subtasks");
+
+    await card.click();
+    const dialog = page.getByRole("dialog", { name: "Task details" });
+    await dialog.getByLabel("Design", { exact: true }).check();
+    await expect(dialog.locator("#detailsPercent")).toHaveText("50% complete");
+    await expect(dialog.getByLabel("Status")).toHaveValue("progress");
+
+    await dialog.getByLabel("Build", { exact: true }).check();
+    await expect(dialog.getByLabel("Status")).toHaveValue("done");
+    await dialog.getByRole("button", { name: "Close" }).last().click();
+
+    await expect(column(page, "done").locator(".card")).toContainText("2/2 subtasks");
+    await expect(page.locator("#overallPercent")).toHaveText("100%");
+});
+
+test("moves a task by changing its status and keeps it after reload", async ({ page }) => {
+    await createTask(page, "Write report");
+    await column(page, "open").locator(".card").click();
+    await page.getByRole("dialog", { name: "Task details" }).getByLabel("Status").selectOption("progress");
+    await page.keyboard.press("Escape");
+
+    await expect(column(page, "progress").locator(".card")).toContainText("Write report");
+    await page.reload();
+    await expect(column(page, "progress").locator(".card")).toContainText("Write report");
+});
+
+test("renames and deletes a task", async ({ page }) => {
+    await createTask(page, "Old name");
+    await column(page, "open").locator(".card").click();
+    const title = page
+        .getByRole("dialog", { name: "Task details" })
+        .getByRole("textbox", { name: "Task name", exact: true });
+    await title.fill("New name");
+    await title.press("Enter");
+    await expect(column(page, "open").locator(".card")).toContainText("New name");
+
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: "Delete task" }).click();
+    await expect(column(page, "open").locator(".card")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "New task" })).toBeFocused();
+});
+
+test("opens task details with the keyboard", async ({ page }) => {
+    await createTask(page, "Keyboard task");
+    await column(page, "open").locator(".card").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Task details" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(column(page, "open").locator(".card")).toBeFocused();
+});
+
+test("drags a task between columns", async ({ page, isMobile }) => {
+    test.skip(isMobile, "HTML5 drag and drop is desktop only");
+    await createTask(page, "Drag me", ["Step"]);
+    await column(page, "open").locator(".card").dragTo(column(page, "done"));
+    await expect(column(page, "done").locator(".card")).toContainText("1/1 subtasks");
+
+    await column(page, "done").locator(".card").dragTo(column(page, "open"));
+    await expect(column(page, "open").locator(".card")).toContainText("0/1 subtasks");
+});
