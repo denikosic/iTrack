@@ -179,7 +179,8 @@ function createCard(task, handlers) {
     const menuButton = document.createElement("button");
     menuButton.type = "button";
     menuButton.className = "card-menu-btn";
-    menuButton.textContent = "…";
+    menuButton.innerHTML =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></svg>';
     menuButton.setAttribute("aria-label", `Actions for ${task.title}`);
     menuButton.setAttribute("aria-haspopup", "menu");
     menuButton.setAttribute("aria-expanded", "false");

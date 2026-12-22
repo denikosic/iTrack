@@ -79,6 +79,24 @@ body {
     justify-content: flex-end;
 }
 
+#newTaskBtn {
+    align-self: stretch;
+    padding-block: 0;
+    border-radius: 6px;
+}
+
+#newTaskBtn,
+.btn.primary.muted-blue {
+    border-color: #366acf;
+    background: #366acf;
+}
+
+#newTaskBtn:hover:not(:disabled),
+.btn.primary.muted-blue:hover {
+    border-color: #375fad;
+    background: #375fad;
+}
+
 .sprint-switcher {
     display: inline-flex;
     align-items: stretch;
@@ -226,26 +244,15 @@ body {
     background: var(--accent-hover);
 }
 
-.btn.danger {
-    background: transparent;
-    border-color: var(--danger);
-    color: var(--danger);
-}
-
-.btn.danger:hover {
-    background: var(--danger);
-    color: #fff;
-}
-
 .btn.destructive {
-    background: var(--danger);
-    border-color: var(--danger);
+    background: #c4434c;
+    border-color: #c4434c;
     color: #fff;
 }
 
 .btn.destructive:hover {
-    background: #c9434c;
-    border-color: #c9434c;
+    background: #a8383f;
+    border-color: #a8383f;
 }
 
 .btn.destructive:focus-visible {
@@ -523,14 +530,21 @@ body {
     border-radius: 0;
     background: transparent;
     color: var(--muted);
-    font-size: 18px;
-    line-height: 1;
+    display: grid;
+    place-items: center;
+    padding: 0;
     cursor: pointer;
 }
 
+.card-menu-btn svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+}
+
 .card-menu-btn:hover,
+.card-menu-btn:focus-visible,
 .card-menu-btn[aria-expanded="true"] {
-    background: var(--border);
     color: var(--text);
 }
 
