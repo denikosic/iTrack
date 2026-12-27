@@ -44,6 +44,38 @@ body {
     height: 100%;
 }
 
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    margin: 6px;
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 5px;
+    background: #55585e;
+    background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background-color: #74777d;
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: #55585e transparent;
+    }
+}
+
 body {
     display: flex;
     flex-direction: column;
@@ -195,6 +227,11 @@ body {
 
 .search {
     width: min(260px, 100%) !important;
+    padding-left: 34px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238c8f94' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5L21 21'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: left 10px center !important;
+    background-size: 17px !important;
 }
 
 .brand {
@@ -273,6 +310,7 @@ body {
 }
 
 #newTaskModal .modal-actions .btn,
+#detailsModal .modal-actions .btn,
 .confirm-modal .btn {
     padding: 5px 14px;
 }
@@ -421,7 +459,7 @@ body {
     top: -1px;
     bottom: -1px;
     left: -1px;
-    width: 8px;
+    width: 4px;
     background: var(--stripe);
 }
 
@@ -941,7 +979,7 @@ select {
 }
 
 .remove-btn:hover {
-    color: var(--danger);
+    color: var(--text);
 }
 
 input[type="checkbox"] {
@@ -1021,10 +1059,6 @@ input[type="checkbox"]:checked::before {
     align-items: center;
     gap: 16px;
     color: var(--muted);
-}
-
-.details-percent {
-    margin-left: auto;
 }
 
 .meta-field {

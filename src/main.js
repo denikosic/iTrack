@@ -98,7 +98,6 @@ const detailsElements = {
     status: byId("detailsStatus", HTMLSelectElement),
     sprint: byId("detailsSprint", HTMLSelectElement),
     description: byId("detailsDescription", HTMLTextAreaElement),
-    percent: byId("detailsPercent", HTMLElement),
     bar: byId("detailsBar", HTMLElement),
     mainDoneRow: byId("mainDoneRow", HTMLElement),
     mainDoneCheck: byId("mainDoneCheck", HTMLInputElement),

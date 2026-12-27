@@ -37,7 +37,6 @@ import { formatShortRange, formatSprintRange, sortSprints, sprintTiming } from "
  * @property {HTMLSelectElement} status
  * @property {HTMLSelectElement} sprint
  * @property {HTMLTextAreaElement} description
- * @property {HTMLElement} percent
  * @property {HTMLElement} bar
  * @property {HTMLElement} mainDoneRow
  * @property {HTMLInputElement} mainDoneCheck
@@ -424,7 +423,6 @@ export function renderDetails(task, sprints, today, view, elements, handlers) {
     }
     elements.status.value = task.status;
     renderSprintPicker(elements.sprint, sprints, task.sprintId, today);
-    elements.percent.textContent = progress + "% complete";
     setFill(elements.bar, progress, task.id);
 
     elements.mainDoneRow.classList.toggle("hidden", task.subtasks.length > 0);
@@ -440,7 +438,8 @@ export function renderDetails(task, sprints, today, view, elements, handlers) {
     });
 
     elements.created.textContent = formatTimestamp(task.createdAt);
-    elements.completed.textContent = task.completedAt === null ? "Not yet" : formatTimestamp(task.completedAt);
+    elements.completed.textContent =
+        task.completedAt === null ? `${progress}%` : `${progress}% - ${formatTimestamp(task.completedAt)}`;
 }
 
 /**

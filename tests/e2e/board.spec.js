@@ -26,7 +26,7 @@ test("creates a task with subtasks and tracks progress", async ({ page }) => {
     await card.dblclick();
     const dialog = page.getByRole("dialog", { name: "Task details" });
     await dialog.getByLabel("Design", { exact: true }).check();
-    await expect(dialog.locator("#detailsPercent")).toHaveText("50% complete");
+    await expect(dialog.locator("#detailsCompleted")).toHaveText("50%");
     await expect(dialog.getByLabel("Status")).toHaveValue("progress");
 
     await dialog.getByLabel("Build", { exact: true }).check();
@@ -164,9 +164,9 @@ test("shows when a task was created and completed", async ({ page }) => {
     await createTask(page, "Timestamps");
     await page.locator(".card").dblclick();
     const dialog = page.getByRole("dialog", { name: "Task details" });
-    await expect(dialog.locator("#detailsCompleted")).toHaveText("Not yet");
+    await expect(dialog.locator("#detailsCompleted")).toHaveText("0%");
     await dialog.getByLabel("Mark task as done").check();
-    await expect(dialog.locator("#detailsCompleted")).not.toHaveText("Not yet");
+    await expect(dialog.locator("#detailsCompleted")).toHaveText(/^100% - .+/);
     await expect(dialog.locator("#detailsCreated")).toContainText(String(new Date().getFullYear()));
 });
 
