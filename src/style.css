@@ -272,6 +272,7 @@ body {
     font-weight: 600;
 }
 
+#newTaskModal .modal-actions .btn,
 .confirm-modal .btn {
     padding: 5px 14px;
 }
@@ -859,6 +860,11 @@ select {
 .inline {
     display: flex;
     gap: 8px;
+}
+
+.inline .btn {
+    align-self: stretch;
+    border-radius: 6px;
 }
 
 .draft-list,
