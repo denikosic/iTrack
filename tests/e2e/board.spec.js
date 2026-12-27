@@ -96,6 +96,17 @@ test("opens task details with the keyboard", async ({ page }) => {
     await expect(column(page, "open").locator(".card")).toBeFocused();
 });
 
+test("opens task details without focusing a field and keeps focus inside", async ({ page }) => {
+    await createTask(page, "Quiet task");
+    await page.locator(".card").dblclick();
+    const dialog = page.getByRole("dialog", { name: "Task details" });
+    await expect(dialog).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(dialog.getByRole("button", { name: "Close" }).last()).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByLabel("Task name", { exact: true })).toBeFocused();
+});
+
 test("drags a task between columns", async ({ page, isMobile }) => {
     test.skip(isMobile, "HTML5 drag and drop is desktop only");
     await createTask(page, "Drag me", ["Step"]);

@@ -1,6 +1,6 @@
 import { byId, query } from "./dom.js";
 import { STATUSES, STATUS_LABELS, countCompleted, getProgress, groupByStatus, overallProgress } from "./model.js";
-import { formatShortRange, formatSprintRange, sortSprints, sprintTiming } from "./sprints.js";
+import { formatShortRange, sortSprints, sprintTiming } from "./sprints.js";
 
 /** @typedef {import("./model.js").Task} Task */
 /** @typedef {import("./model.js").Subtask} Subtask */
@@ -443,6 +443,22 @@ export function renderDetails(task, sprints, today, view, elements, handlers) {
 }
 
 /**
+ * @param {string} label
+ * @param {string} value
+ * @returns {HTMLDivElement}
+ */
+function createStat(label, value) {
+    const stat = document.createElement("div");
+    const term = document.createElement("dt");
+    term.className = "field-label";
+    term.textContent = label;
+    const description = document.createElement("dd");
+    description.textContent = value;
+    stat.append(term, description);
+    return stat;
+}
+
+/**
  * @param {HTMLUListElement} list
  * @param {Sprint[]} sprints
  * @param {Task[]} tasks
@@ -460,28 +476,39 @@ export function renderSprintList(list, sprints, tasks, today, handlers) {
     }
     sortSprints(sprints).forEach(sprint => {
         const sprintTasks = tasks.filter(task => task.sprintId === sprint.id);
-        const timing = sprintTiming(sprint, today);
         const item = document.createElement("li");
 
-        const info = document.createElement("div");
-        info.className = "sprint-info";
+        const heading = document.createElement("div");
+        heading.className = "sprint-heading";
         const name = document.createElement("span");
         name.className = "sprint-name";
         name.textContent = sprint.name;
-        const details = document.createElement("span");
-        details.className = "sprint-details";
-        const taskCount = sprintTasks.length === 1 ? "1 task" : `${sprintTasks.length} tasks`;
-        details.textContent = `${formatSprintRange(sprint)} · ${taskCount} · ${overallProgress(sprintTasks)}%`;
-        const status = document.createElement("span");
-        status.className = "sprint-timing";
-        status.dataset.state = timing.state;
-        status.textContent = timing.text;
-        info.append(name, details, status);
+        const dates = document.createElement("span");
+        dates.className = "sprint-dates";
+        dates.textContent = formatShortRange(sprint);
+        heading.append(name, dates);
+
+        const progress = overallProgress(sprintTasks);
+        const stats = document.createElement("dl");
+        stats.className = "sprint-stats";
+        stats.append(createStat("Tasks", String(sprintTasks.length)), createStat("Done", `${progress}%`));
+
+        const countdown = document.createElement("span");
+        countdown.className = "sprint-countdown";
+        countdown.append(
+            query(".flag", SVGElement, byId("sprintCountdown", HTMLElement)).cloneNode(true),
+            sprintTiming(sprint, today).text
+        );
+        const summary = document.createElement("div");
+        summary.className = "sprint-summary";
+        summary.append(stats, countdown);
 
         item.append(
-            info,
+            heading,
             createEditButton(`Edit sprint ${sprint.name}`, () => handlers.onEdit(sprint.id)),
-            createRemoveButton(`Delete sprint ${sprint.name}`, () => handlers.onDelete(sprint.id))
+            createRemoveButton(`Delete sprint ${sprint.name}`, () => handlers.onDelete(sprint.id)),
+            summary,
+            createProgressBar(progress, `${sprint.name} progress`, sprint.id)
         );
         list.appendChild(item);
     });

@@ -90,10 +90,12 @@ function trapFocus(modal, event) {
     }
     const first = elements[0];
     const last = elements[elements.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    const active = document.activeElement;
+    const outside = !(active instanceof HTMLElement) || !elements.includes(active);
+    if (event.shiftKey && (active === first || outside)) {
         event.preventDefault();
         last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
+    } else if (!event.shiftKey && active === last) {
         event.preventDefault();
         first.focus();
     }

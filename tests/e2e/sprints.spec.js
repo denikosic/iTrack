@@ -121,6 +121,19 @@ test("deletes a sprint together with its tasks", async ({ page }) => {
     await expect(page.locator(".card")).toHaveText([/Kept task/]);
 });
 
+test("returns to the board after deleting the last sprint", async ({ page }) => {
+    await page.goto("/");
+    await createSprint(page, "Only");
+    await chooseFromSprintMenu(page, "Manage sprints…");
+    const dialog = page.getByRole("dialog", { name: "Sprints" });
+    await dialog.getByRole("button", { name: "Delete sprint Only" }).click();
+    await page.getByRole("alertdialog", { name: "Delete sprint" }).getByRole("button", { name: "Delete" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator("#firstSprintBtn")).toBeFocused();
+    await page.reload();
+    await expect(page.locator("#firstSprintBtn")).toBeVisible();
+});
+
 test("moves tasks without a sprint into the first sprint", async ({ page }) => {
     await seedData(page, {
         version: 1,
@@ -156,6 +169,22 @@ test("chooses the sprint right after the task name", async ({ page }) => {
 
     await chooseFromSprintMenu(page, "Current");
     await expect(page.locator(".card")).toHaveText([/Planned for current/]);
+});
+
+test("lists sprint dates, tasks, progress and time left", async ({ page }) => {
+    await page.goto("/");
+    await createSprint(page, "Overview", typedDate(daysFromToday(-1)), typedDate(daysFromToday(4)));
+    await createTask(page, "First", ["One", "Two"]);
+    await page.locator(".card").dblclick();
+    await page.getByRole("dialog", { name: "Task details" }).getByLabel("One", { exact: true }).check();
+    await page.keyboard.press("Escape");
+    const range = await page.locator("#sprintDatesLabel").innerText();
+    await page.locator("#sprintDatesBtn").click();
+    const item = page.locator("#sprintList li");
+    await expect(item.locator(".sprint-dates")).toHaveText(range);
+    await expect(item.locator("dd")).toHaveText(["1", "50%"]);
+    await expect(item.locator(".sprint-countdown")).toHaveText("4 days left");
+    await expect(item.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
 });
 
 test("shows the days left next to the sprint", async ({ page }) => {

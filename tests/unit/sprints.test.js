@@ -5,7 +5,6 @@ import {
     defaultSprint,
     formatDateKey,
     formatShortRange,
-    formatSprintRange,
     isDateKey,
     parseDateInput,
     sortSprints,
@@ -45,9 +44,8 @@ describe("date helpers", () => {
         expect(daysBetween("2026-03-01", "2026-02-27")).toBe(-2);
     });
 
-    it("formats dates and ranges for display", () => {
+    it("formats dates for display", () => {
         expect(formatDateKey("2026-12-21")).toBe("21.12.2026.");
-        expect(formatSprintRange(sprint("2026-12-21", "2027-01-03"))).toBe("21.12.2026. – 03.01.2027.");
     });
 
     it("parses dates typed as day, month and year", () => {

@@ -298,7 +298,7 @@ function openDetails(id) {
     editingSubtaskId = null;
     detailsSubtaskInput.value = "";
     renderActiveDetails();
-    openModal(detailsModal, detailsElements.title);
+    openModal(detailsModal, query(".modal-content", HTMLElement, detailsModal));
 }
 
 onModalClose(detailsModal, () => {
@@ -663,6 +663,13 @@ async function deleteSprint(sprintId) {
     }
     data.sprints = data.sprints.filter(item => item.id !== sprintId);
     data.tasks = data.tasks.filter(task => task.sprintId !== sprintId);
+    if (data.sprints.length === 0) {
+        closeModal(sprintsModal);
+        commit();
+        savePreferences(preferences);
+        byId("firstSprintBtn", HTMLButtonElement).focus();
+        return;
+    }
     if (editingSprintId === sprintId) {
         resetSprintForm();
     }

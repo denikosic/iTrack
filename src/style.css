@@ -111,6 +111,11 @@ body {
     justify-content: flex-end;
 }
 
+#firstSprintBtn {
+    padding-block: 7px;
+    border-radius: 6px;
+}
+
 #newTaskBtn {
     align-self: stretch;
     padding-block: 0;
@@ -309,9 +314,7 @@ body {
     font-weight: 600;
 }
 
-#newTaskModal .modal-actions .btn,
-#detailsModal .modal-actions .btn,
-.confirm-modal .btn {
+.modal-actions .btn {
     padding: 5px 14px;
 }
 
@@ -365,7 +368,7 @@ body {
 }
 
 .icon-btn:hover {
-    color: var(--text);
+    color: var(--danger);
 }
 
 .board {
@@ -827,6 +830,10 @@ body {
     overflow-y: auto;
 }
 
+.modal-content:focus {
+    outline: none;
+}
+
 .modal-header {
     display: flex;
     justify-content: space-between;
@@ -1145,20 +1152,6 @@ select {
     color: var(--text);
 }
 
-.sprint-timing {
-    font-weight: 400;
-    color: var(--muted);
-}
-
-.sprint-timing[data-state="active"] {
-    color: var(--success);
-}
-
-.sprint-timing[data-state="ended"] {
-    color: var(--danger);
-    font-weight: 600;
-}
-
 .sprint-list {
     display: flex;
     flex-direction: column;
@@ -1168,6 +1161,7 @@ select {
 
 .sprint-list li {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     padding: 10px 12px;
@@ -1180,11 +1174,12 @@ select {
     background: none;
 }
 
-.sprint-info {
+.sprint-heading {
     flex: 1;
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
     min-width: 0;
 }
 
@@ -1193,13 +1188,48 @@ select {
     word-break: break-word;
 }
 
-.sprint-details {
+.sprint-dates {
     color: var(--muted);
-    font-size: 12px;
+    font-size: 13px;
 }
 
-.sprint-info .sprint-timing {
-    font-size: 12px;
+.sprint-summary {
+    flex: 0 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 20px;
+    font-size: 13px;
+}
+
+.sprint-stats {
+    display: flex;
+    gap: 20px;
+}
+
+.sprint-stats div {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.sprint-stats .field-label {
+    font-size: 11px;
+}
+
+.sprint-summary .sprint-countdown {
+    gap: 6px;
+    margin-left: 0;
+    font-size: 13px;
+}
+
+.sprint-summary .flag {
+    width: 16px;
+    height: 16px;
+}
+
+.sprint-list .progress {
+    height: 3px;
 }
 
 .sprint-form {

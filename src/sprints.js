@@ -155,14 +155,6 @@ export function parseDateInput(text) {
     return isDateKey(key) ? key : null;
 }
 
-/**
- * @param {Sprint} sprint
- * @returns {string}
- */
-export function formatSprintRange(sprint) {
-    return `${formatDateKey(sprint.startDate)} – ${formatDateKey(sprint.endDate)}`;
-}
-
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /**
